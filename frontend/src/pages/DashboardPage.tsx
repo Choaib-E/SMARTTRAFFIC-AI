@@ -59,8 +59,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onOpenReportModal
 }) => {
   const [heroMode, setHeroMode] = useState<TwinVisualMode>('live_traffic');
-  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d'); // Carte géographique réelle 2D par défaut
-  const [basemap, setBasemap] = useState<RealBasemapId>('dark_vector');
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
+  const [basemap, setBasemap] = useState<RealBasemapId>('satellite');
   const [selectedEntity, setSelectedEntity] = useState<TwinSelectionEvent | null>(null);
   const [parkings, setParkings] = useState<ParkingItem[]>([]);
   const [roadGraph, setRoadGraph] = useState<RoadGraphResponse | null>(null);
@@ -140,12 +140,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               value={basemap}
               onChange={(e) => setBasemap(e.target.value as RealBasemapId)}
               aria-label="Fond de carte Casablanca"
-              className="rounded-xl bg-white/10 border border-white/15 px-2 py-1.5 text-[11px] font-bold text-slate-100"
+              className="rounded-xl bg-white/10 border border-white/15 px-2.5 py-1.5 text-[11px] font-bold text-slate-100"
             >
-              <option value="dark_vector" className="bg-slate-900">Carte Sombre 3D</option>
-              <option value="voyager_vector" className="bg-slate-900">Carte Rues 3D</option>
-              <option value="osm_raster" className="bg-slate-900">OpenStreetMap</option>
-              <option value="satellite_raster" className="bg-slate-900">Satellite ESRI</option>
+              <option value="satellite" className="bg-slate-900">Satellite Hybride</option>
+              <option value="classic" className="bg-slate-900">Plan Classique</option>
+              <option value="dark" className="bg-slate-900">Dark Map</option>
+              <option value="terrain" className="bg-slate-900">Terrain</option>
             </select>
 
             <button
@@ -188,8 +188,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             />
           </Suspense>
 
-          {/* FLOATING HUD 1 — TOP LEFT: Traffic State */}
-          <FloatingHudReveal delay={0.05} className="hidden md:block absolute top-4 left-4 z-20 w-64">
+          {/* FLOATING HUD 1 — TOP LEFT: Traffic State (avoid overlap on md tablet) */}
+          <FloatingHudReveal delay={0.05} className="hidden lg:block absolute top-14 left-4 z-20 w-56 xl:w-64">
             <HudPanel
               title="État du Réseau"
               accent="cyan"
@@ -218,7 +218,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </FloatingHudReveal>
 
           {/* FLOATING HUD 2 — TOP RIGHT: Weather, Air Quality & Incidents */}
-          <FloatingHudReveal delay={0.12} className="hidden md:block absolute top-4 right-4 z-20 w-64">
+          <FloatingHudReveal delay={0.12} className="hidden lg:block absolute top-14 right-4 z-20 w-56 xl:w-64">
             <HudPanel
               title="Atmosphère & Incidents"
               accent={totalAlerts > 4 ? 'rose' : 'emerald'}
@@ -260,7 +260,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </FloatingHudReveal>
 
           {/* FLOATING HUD 3 — BOTTOM LEFT: AI Forecast Pulse */}
-          <FloatingHudReveal delay={0.18} className="hidden md:block absolute bottom-10 left-4 z-20 w-64">
+          <FloatingHudReveal delay={0.18} className="hidden lg:block absolute bottom-10 left-4 z-20 w-56 xl:w-64">
             <HudPanel
               title="Prédiction IA (18h Pic)"
               accent="purple"
@@ -381,49 +381,49 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             label: 'Carte Interactive 2D/3D',
             sub: '9 couches · Bâtiments OSM',
             Icon: Box,
-            color: 'from-cyan-500/20 to-blue-600/10 border-cyan-500/30 text-cyan-400'
+            color: 'border-sky-500/30 text-sky-600 dark:text-cyan-400'
           },
           {
             id: 'simulator',
             label: 'Simulateur Réseau',
             sub: '8 scénarios · Délestages',
             Icon: Sliders,
-            color: 'from-amber-500/20 to-orange-600/10 border-amber-500/30 text-amber-400'
+            color: 'border-amber-500/30 text-amber-600 dark:text-amber-400'
           },
           {
             id: 'heatmap',
             label: 'Heatmap 24h',
             sub: 'Densité & risques',
             Icon: Flame,
-            color: 'from-rose-500/20 to-pink-600/10 border-rose-500/30 text-rose-400'
+            color: 'border-rose-500/30 text-rose-600 dark:text-rose-400'
           },
           {
             id: 'predictions',
             label: 'IA & SHAP',
             sub: 'R² 86.97% · Timeline',
             Icon: BrainCircuit,
-            color: 'from-violet-500/20 to-indigo-600/10 border-violet-500/30 text-violet-400'
+            color: 'border-violet-500/30 text-violet-600 dark:text-violet-400'
           },
           {
             id: 'smartcity',
             label: 'Smart City',
             sub: 'Air · Parkings · PMR',
             Icon: Wind,
-            color: 'from-emerald-500/20 to-teal-600/10 border-emerald-500/30 text-emerald-400'
+            color: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
           },
           {
             id: 'routes',
             label: 'Itinéraires',
             sub: 'OSRM · Tram · Éco',
             Icon: Navigation,
-            color: 'from-sky-500/20 to-indigo-600/10 border-sky-500/30 text-sky-400'
+            color: 'border-indigo-500/30 text-indigo-600 dark:text-sky-400'
           }
         ].map(({ id, label, sub, Icon, color }) => (
           <button
             key={id}
             type="button"
             onClick={() => setActiveTab(id)}
-            className={`group rounded-2xl border bg-gradient-to-br ${color} bg-white dark:bg-[#0a1020] p-3 text-left transition-all hover:scale-[1.02] shadow-sm`}
+            className={`group rounded-2xl border ${color} bg-white dark:bg-[#0a1020] p-3 text-left transition-all hover:scale-[1.02] shadow-sm`}
           >
             <div className="flex items-center justify-between">
               <Icon className="h-4 w-4" />

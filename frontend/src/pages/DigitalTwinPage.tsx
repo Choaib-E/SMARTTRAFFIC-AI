@@ -172,8 +172,8 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
   setActiveTab
 }) => {
   const [mode, setMode] = useState<TwinVisualMode>('live_traffic');
-  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d'); // Carte géographique 2D par défaut
-  const [basemap, setBasemap] = useState<RealBasemapId>('dark_vector');
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
+  const [basemap, setBasemap] = useState<RealBasemapId>('satellite');
   const [isPlaying, setIsPlaying] = useState(true);
   const [activePresetId, setActivePresetId] = useState('all');
   const [resetSignal, setResetSignal] = useState(0);
@@ -242,10 +242,10 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
             aria-label="Style cartographique"
             className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
           >
-            <option value="dark_vector">Dark Vector + Bâtiments 3D</option>
-            <option value="voyager_vector">Rues Vector + Bâtiments 3D</option>
-            <option value="osm_raster">OpenStreetMap Standard</option>
-            <option value="satellite_raster">Satellite ESRI</option>
+            <option value="satellite">Satellite Hybride</option>
+            <option value="classic">Plan Classique</option>
+            <option value="dark">Dark Map</option>
+            <option value="terrain">Terrain</option>
           </select>
           <button
             type="button"
@@ -334,8 +334,8 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
           />
         </Suspense>
 
-        {/* Camera Focus Zones Bar + Quick Layer Toggles (Top Left) */}
-        <div className="absolute top-3 left-3 z-20 space-y-1.5 max-w-[78%]">
+        {/* Camera Focus Zones Bar + Quick Layer Toggles (positioned below center search bar on mobile/tablet) */}
+        <div className="absolute top-14 left-3 z-20 space-y-1.5 max-w-[92%] sm:max-w-[65%]">
           <div className="flex flex-wrap items-center gap-1">
             <span className="inline-flex items-center gap-1 rounded-lg bg-[#050914]/88 border border-white/10 px-2 py-1 text-[10px] font-bold text-cyan-300">
               <Camera className="h-3 w-3" />
@@ -403,7 +403,7 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
 
         {/* Selected Entity HUD Inspector */}
         {selectedEntity && (
-          <div className="absolute bottom-3 right-3 sm:top-3 sm:bottom-auto z-20 w-72 sm:w-80">
+          <div className="absolute bottom-3 right-3 sm:top-14 sm:bottom-auto z-20 w-72 sm:w-80">
             <HudPanel
               title={selectedEntity.title}
               subtitle={selectedEntity.subtitle}

@@ -23,6 +23,7 @@ import {
   CartesianGrid
 } from 'recharts';
 import type { RoadGraphResponse, TrafficFlowResponse, TrafficSegment } from '../types';
+import type { RealBasemapId } from '../components/CasablancaRealMap';
 import { DataOriginBadge, HudPanel } from '../components/ui';
 import { api } from '../services/api';
 
@@ -168,6 +169,7 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
   const [simSpeed, setSimSpeed] = useState<1 | 2 | 4>(1);
   const [elapsedMin, setElapsedMin] = useState(18);
   const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
+  const [basemap, setBasemap] = useState<RealBasemapId>('satellite');
   const [roadGraph, setRoadGraph] = useState<RoadGraphResponse | null>(null);
   const [backendWhatIfSummary, setBackendWhatIfSummary] = useState<string | null>(null);
 
@@ -354,6 +356,7 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
                 roadGraph={roadGraph}
                 detourPolylines={simResult.detours}
                 mode="congestion"
+                basemap={basemap}
                 viewDimension={viewDim}
                 isPlaying={isPlaying}
                 speedMultiplier={simSpeed}
@@ -362,13 +365,26 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
               />
             </Suspense>
 
-            <button
-              type="button"
-              onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
-              className="absolute top-3 right-3 z-20 rounded-xl border border-amber-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300"
-            >
-              Vue {viewDim.toUpperCase()}
-            </button>
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+              <select
+                value={basemap}
+                onChange={(e) => setBasemap(e.target.value as RealBasemapId)}
+                aria-label="Fond de carte Simulateur"
+                className="rounded-xl border border-amber-400/40 bg-[#050914]/90 px-2 py-1 text-[11px] font-bold text-slate-100"
+              >
+                <option value="satellite">Satellite Hybride</option>
+                <option value="classic">Plan Classique</option>
+                <option value="dark">Dark Map</option>
+                <option value="terrain">Terrain</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+                className="rounded-xl border border-amber-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300"
+              >
+                Vue {viewDim.toUpperCase()}
+              </button>
+            </div>
 
             {/* Floating Live Simulation Comparison Overlay */}
             <div className="absolute top-3 left-3 right-3 flex flex-wrap justify-between gap-2 pointer-events-none">

@@ -24,6 +24,7 @@ import {
   TrafficFlowResponse
 } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
+import { MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
 
 type HeatmapLayerType =
   | 'traffic_density'
@@ -56,7 +57,10 @@ const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dima
 export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
+  const labelsRef = useRef<L.TileLayer | null>(null);
   const heatLayerRef = useRef<L.LayerGroup | null>(null);
+  const [basemap, setBasemap] = useState<UnifiedBasemapId>('satellite');
 
   const [layer, setLayer] = useState<HeatmapLayerType>('congestion_intensity');
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
@@ -96,10 +100,19 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
       zoomControl: false
     });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 19
+    const p = MAP_PROVIDERS[basemap] || MAP_PROVIDERS.dark;
+    tileRef.current = L.tileLayer(p.url, {
+      attribution: p.attribution,
+      maxZoom: p.maxZoom,
+      subdomains: p.subdomains || 'abc'
     }).addTo(map);
+    if (p.labelsOverlayUrl) {
+      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane'
+      }).addTo(map);
+    }
     heatLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -108,6 +121,24 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !tileRef.current) return;
+    const p = MAP_PROVIDERS[basemap] || MAP_PROVIDERS.dark;
+    tileRef.current.setUrl(p.url);
+    if (labelsRef.current) {
+      map.removeLayer(labelsRef.current);
+      labelsRef.current = null;
+    }
+    if (p.labelsOverlayUrl) {
+      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane'
+      }).addTo(map);
+    }
+  }, [basemap]);
 
   const activeCell = useMemo(
     () => heatmapCells.find((c) => c.day_index === selectedDayIdx && c.hour === hour),
@@ -236,8 +267,19 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
           </div>
         </div>
 
-        {/* Cycle Play/Pause */}
-        <div className="flex items-center gap-2">
+        {/* Cycle Play/Pause + Basemap */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={basemap}
+            onChange={(e) => setBasemap(e.target.value as UnifiedBasemapId)}
+            aria-label="Mode cartographique Heatmap"
+            className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
+          >
+            <option value="satellite">Satellite Hybride</option>
+            <option value="classic">Plan Classique</option>
+            <option value="dark">Dark Map</option>
+            <option value="terrain">Terrain</option>
+          </select>
           <button
             type="button"
             onClick={() => setIsPlaying((p) => !p)}

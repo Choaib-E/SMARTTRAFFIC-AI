@@ -98,9 +98,9 @@ export const BigDataControlCenterPage: React.FC = () => {
       ]
     },
     dashboard: {
-      title: '7. Frontend Immersif Smart City 3D',
+      title: '7. Frontend Smart City 2D/3D',
       items: [
-        { k: 'Moteur 3D', v: 'Three.js WebGL + Repli 2.5D + Leaflet' },
+        { k: 'Moteur Carte', v: 'MapLibre GL 2D/3D + Hybride Satellite + Leaflet' },
         { k: 'Traçabilité', v: 'Badges REAL / PREDICTED / SIMULATED / HISTORICAL' }
       ]
     }

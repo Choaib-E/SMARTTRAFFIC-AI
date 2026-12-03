@@ -21,6 +21,7 @@ import {
   Moon,
   Satellite,
   Map as MapIcon,
+  Mountain,
   TrainFront,
   Route as RouteIcon
 } from 'lucide-react';
@@ -87,6 +88,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const labelsOverlayLayerRef = useRef<L.TileLayer | null>(null);
   const layersRef = useRef<{
     roadBaseGroup: L.LayerGroup;
     motorwayGroup: L.LayerGroup;
@@ -101,7 +103,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     anomalyGroup: L.LayerGroup;
   } | null>(null);
 
-  const [activeProviderId, setActiveProviderId] = useState<'standard' | 'dark' | 'satellite' | 'streets'>(
+  const [activeProviderId, setActiveProviderId] = useState<'standard' | 'dark' | 'satellite' | 'terrain' | 'streets'>(
     theme === 'dark' ? 'dark' : 'standard'
   );
   const [showRoadBase, setShowRoadBase] = useState(true);
@@ -213,6 +215,15 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
 
     tileLayerRef.current = tileLayer;
 
+    if (provider.labelsOverlayUrl) {
+      labelsOverlayLayerRef.current = L.tileLayer(provider.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane',
+        opacity: 0.95
+      }).addTo(map);
+    }
+
     const motorwayGroup = L.layerGroup().addTo(map);
     const roadBaseGroup = L.layerGroup().addTo(map);
     const flowGroup = L.layerGroup().addTo(map);
@@ -279,12 +290,26 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     };
   }, [mapPickMode, onMapClickPick]);
 
-  // Bascule tuiles
+  // Bascule tuiles + couche labels hybride en mode Satellite
   useEffect(() => {
-    if (!mapInstanceRef.current || !tileLayerRef.current) return;
+    const map = mapInstanceRef.current;
+    if (!map || !tileLayerRef.current) return;
     const provider = MAP_PROVIDERS[activeProviderId] || MAP_PROVIDERS.standard;
     tileLayerRef.current.setUrl(provider.url);
     tileLayerRef.current.options.maxZoom = provider.maxZoom;
+
+    if (labelsOverlayLayerRef.current) {
+      map.removeLayer(labelsOverlayLayerRef.current);
+      labelsOverlayLayerRef.current = null;
+    }
+    if (provider.labelsOverlayUrl) {
+      labelsOverlayLayerRef.current = L.tileLayer(provider.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane',
+        opacity: 0.95
+      }).addTo(map);
+    }
   }, [activeProviderId]);
 
   // Couche Autoroutes & Voies Express OSM (PBF)
@@ -1108,6 +1133,20 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
 
             <button
               type="button"
+              onClick={() => setActiveProviderId('terrain')}
+              className={`hidden md:flex items-center space-x-1 px-2 py-1 rounded-md transition-all ${
+                activeProviderId === 'terrain'
+                  ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-cyan-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Carte Terrain Topographique"
+            >
+              <Mountain className="h-3.5 w-3.5" />
+              <span>Terrain</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveProviderId('streets')}
               className={`hidden md:flex items-center space-x-1 px-2 py-1 rounded-md transition-all ${
                 activeProviderId === 'streets'
@@ -1235,7 +1274,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
 
       {/* Panneau détails segment */}
       {showDetailsPanel && activeSegment && (
-        <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[1000] rounded-2xl border border-sky-500/40 dark:border-cyan-500/30 bg-white/95 dark:bg-[#0a1020]/95 p-4 backdrop-blur-xl shadow-2xl text-xs pointer-events-auto">
+        <div className="absolute bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-[1000] rounded-2xl border border-sky-500/40 dark:border-cyan-500/30 bg-white/95 dark:bg-[#0a1020]/95 p-4 backdrop-blur-xl shadow-2xl text-xs pointer-events-auto">
           <div className="flex items-start justify-between pb-2 mb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
               <span className="rounded bg-sky-50 dark:bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-mono text-sky-600 dark:text-cyan-400 font-bold border border-sky-200 dark:border-cyan-500/20">

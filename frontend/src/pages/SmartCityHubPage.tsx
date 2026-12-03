@@ -43,6 +43,7 @@ import {
   TransitNetwork
 } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
+import { MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
 
 type HubVisualTab = 'air' | 'parking' | 'transit' | 'safety' | 'emergency' | 'explorer';
 
@@ -75,7 +76,10 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
   const [subTab, setSubTab] = useState<HubVisualTab>('air');
   const mapDivRef = useRef<HTMLDivElement | null>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
+  const labelsRef = useRef<L.TileLayer | null>(null);
   const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const [basemap, setBasemap] = useState<UnifiedBasemapId>('satellite');
 
   // Loaded data states
   const [airQuality, setAirQuality] = useState<AirQualityResponse | null>(null);
@@ -98,6 +102,7 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
   const [destZoneIdx, setDestZoneIdx] = useState(5);
 
   const [expCommune, setExpCommune] = useState('');
+  const [expDay, setExpDay] = useState('');
   const [expHourMin, setExpHourMin] = useState(6);
   const [expHourMax, setExpHourMax] = useState(22);
   const [historicalData, setHistoricalData] = useState<HistoricalExplorerResponse | null>(null);
@@ -136,10 +141,19 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
     if (!mapDivRef.current || leafletMapRef.current) return;
     const map = L.map(mapDivRef.current, { center: [33.585, -7.61], zoom: 12, zoomControl: false });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 19
+    const p = MAP_PROVIDERS[basemap] || MAP_PROVIDERS.dark;
+    tileRef.current = L.tileLayer(p.url, {
+      attribution: p.attribution,
+      maxZoom: p.maxZoom,
+      subdomains: p.subdomains || 'abc'
     }).addTo(map);
+    if (p.labelsOverlayUrl) {
+      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane'
+      }).addTo(map);
+    }
     overlayGroupRef.current = L.layerGroup().addTo(map);
     leafletMapRef.current = map;
 
@@ -148,6 +162,24 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
       leafletMapRef.current = null;
     };
   }, [subTab]);
+
+  useEffect(() => {
+    const map = leafletMapRef.current;
+    if (!map || !tileRef.current) return;
+    const p = MAP_PROVIDERS[basemap] || MAP_PROVIDERS.dark;
+    tileRef.current.setUrl(p.url);
+    if (labelsRef.current) {
+      map.removeLayer(labelsRef.current);
+      labelsRef.current = null;
+    }
+    if (p.labelsOverlayUrl) {
+      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
+        maxZoom: 19,
+        subdomains: 'abc',
+        pane: 'overlayPane'
+      }).addTo(map);
+    }
+  }, [basemap]);
 
   // Sync Spatial Overlay Layers cleanly
   useEffect(() => {
@@ -303,6 +335,7 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
     const res = await api
       .getHistoricalExplorer({
         commune: expCommune || undefined,
+        dayOfWeek: expDay || undefined,
         hourMin: expHourMin,
         hourMax: expHourMax
       })
@@ -345,6 +378,17 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
             </p>
           </div>
         </div>
+        <select
+          value={basemap}
+          onChange={(e) => setBasemap(e.target.value as UnifiedBasemapId)}
+          aria-label="Mode cartographique Smart City"
+          className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
+        >
+          <option value="satellite">Satellite Hybride</option>
+          <option value="classic">Plan Classique</option>
+          <option value="dark">Dark Map</option>
+          <option value="terrain">Terrain</option>
+        </select>
       </div>
 
       {/* Visual Sub-module Pills */}
@@ -594,9 +638,14 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
             accent="cyan"
             rightSlot={<DataOriginBadge origin="HISTORICAL" compact />}
           >
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4 text-xs">
               <select value={expCommune} onChange={(e) => setExpCommune(e.target.value)} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
                 {COMMUNES_LIST.map((c) => <option key={c || 'ALL'} value={c}>{c || 'Toutes communes (22)'}</option>)}
+              </select>
+              <select value={expDay} onChange={(e) => setExpDay(e.target.value)} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
+                {['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map((d) => (
+                  <option key={d || 'ALL_DAYS'} value={d}>{d || 'Tous les jours'}</option>
+                ))}
               </select>
               <input type="number" min={0} max={23} value={expHourMin} onChange={(e) => setExpHourMin(Number(e.target.value))} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2" />
               <input type="number" min={0} max={23} value={expHourMax} onChange={(e) => setExpHourMax(Number(e.target.value))} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2" />

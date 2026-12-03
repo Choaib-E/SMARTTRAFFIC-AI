@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { Search, X } from 'lucide-react';
 import {
   TrafficSegment,
   IncidentItem,
@@ -8,13 +9,16 @@ import {
   CitizenReportItem,
   ParkingItem,
   RoadRiskSegment,
-  RoadGraphResponse
+  RoadGraphResponse,
+  LocationSuggestion
 } from '../types';
 import type { TwinVisualMode, TwinSelectionEvent } from '../config/twinProjection';
 import { CASABLANCA_COMMUNE_CENTROIDS } from '../config/casablancaCommunes';
+import { MAPLIBRE_VECTOR_STYLES, MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
+import { api } from '../services/api';
 import { TrafficMap } from './TrafficMap';
 
-export type RealBasemapId = 'dark_vector' | 'voyager_vector' | 'osm_raster' | 'satellite_raster';
+export type RealBasemapId = UnifiedBasemapId;
 
 export interface MapCameraFocus {
   lat: number;
@@ -52,6 +56,7 @@ interface CasablancaRealMapProps {
   speedMultiplier?: number;
   detourPolylines?: [number, number][][];
   layerToggles?: Partial<RealMapLayerToggles>;
+  showSearchBar?: boolean;
   heightClass?: string;
   onSelectEntity?: (sel: TwinSelectionEvent | null) => void;
 }
@@ -67,6 +72,104 @@ const DEFAULT_TOGGLES: RealMapLayerToggles = {
   showBuildings3D: true
 };
 
+// Cache style Hybrid Satellite en mémoire pour éviter tout téléchargement répétitif
+let cachedHybridSatStyle: maplibregl.StyleSpecification | null = null;
+
+async function buildMapStyle(basemap: RealBasemapId): Promise<string | maplibregl.StyleSpecification> {
+  if (basemap === 'dark') return MAPLIBRE_VECTOR_STYLES.dark;
+  if (basemap === 'classic') return MAPLIBRE_VECTOR_STYLES.classic;
+
+  if (basemap === 'terrain') {
+    return {
+      version: 8,
+      sources: {
+        opentopo: {
+          type: 'raster',
+          tiles: [
+            'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+            'https://b.tile.opentopomap.org/{z}/{x}/{y}.png',
+            'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'
+          ],
+          tileSize: 256,
+          attribution: MAP_PROVIDERS.terrain.attribution
+        }
+      },
+      layers: [{ id: 'terrain-base', type: 'raster', source: 'opentopo', maxzoom: 17 }]
+    };
+  }
+
+  // Satellite Hybride : Imagerie ESRI + Labels vectoriels Protomaps (rues, avenues, quartiers, places, POIs)
+  // avec repli automatique vers Carto Dark Only Labels raster si le style vectoriel échoue.
+  if (cachedHybridSatStyle) return cachedHybridSatStyle;
+
+  try {
+    const resp = await fetch(MAPLIBRE_VECTOR_STYLES.dark);
+    if (resp.ok) {
+      const darkStyle = await resp.json();
+      const symbolLayers = (darkStyle.layers || [])
+        .filter((lyr: any) => lyr.type === 'symbol')
+        .map((lyr: any) => ({
+          ...lyr,
+          paint: {
+            ...(lyr.paint || {}),
+            'text-color': '#ffffff',
+            'text-halo-color': '#050914',
+            'text-halo-width': 2,
+            'text-halo-blur': 0.5
+          }
+        }));
+
+      const hybridSpec: maplibregl.StyleSpecification = {
+        version: 8,
+        sprite: darkStyle.sprite,
+        glyphs: darkStyle.glyphs,
+        sources: {
+          ...(darkStyle.sources || {}),
+          esri_sat: {
+            type: 'raster',
+            tiles: [MAP_PROVIDERS.satellite.url],
+            tileSize: 256,
+            attribution: MAP_PROVIDERS.satellite.attribution
+          }
+        },
+        layers: [
+          { id: 'esri-sat-base', type: 'raster', source: 'esri_sat', maxzoom: 18 },
+          ...symbolLayers
+        ]
+      };
+      cachedHybridSatStyle = hybridSpec;
+      return hybridSpec;
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return {
+    version: 8,
+    sources: {
+      esri_sat: {
+        type: 'raster',
+        tiles: [MAP_PROVIDERS.satellite.url],
+        tileSize: 256,
+        attribution: MAP_PROVIDERS.satellite.attribution
+      },
+      carto_labels: {
+        type: 'raster',
+        tiles: [
+          'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
+          'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
+          'https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png'
+        ],
+        tileSize: 256
+      }
+    },
+    layers: [
+      { id: 'esri-sat-base', type: 'raster', source: 'esri_sat', maxzoom: 18 },
+      { id: 'satellite-hybrid-labels', type: 'raster', source: 'carto_labels', maxzoom: 19 }
+    ]
+  };
+}
+
 function hasWebGL(): boolean {
   try {
     const c = document.createElement('canvas');
@@ -74,41 +177,6 @@ function hasWebGL(): boolean {
   } catch {
     return false;
   }
-}
-
-function getStyleSpec(basemap: RealBasemapId): string | maplibregl.StyleSpecification {
-  if (basemap === 'dark_vector') {
-    return 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
-  }
-  if (basemap === 'voyager_vector') {
-    return 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
-  }
-  if (basemap === 'satellite_raster') {
-    return {
-      version: 8,
-      sources: {
-        esri_sat: {
-          type: 'raster',
-          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256,
-          attribution: '&copy; Esri, Maxar, Earthstar Geographics'
-        }
-      },
-      layers: [{ id: 'esri-sat-base', type: 'raster', source: 'esri_sat', maxzoom: 18 }]
-    };
-  }
-  return {
-    version: 8,
-    sources: {
-      osm_std: {
-        type: 'raster',
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        attribution: '&copy; OpenStreetMap contributors'
-      }
-    },
-    layers: [{ id: 'osm-std-base', type: 'raster', source: 'osm_std', maxzoom: 19 }]
-  };
 }
 
 function computeSegmentColor(
@@ -166,7 +234,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   roadGraph,
   airQualityAqi,
   mode,
-  basemap = 'dark_vector',
+  basemap = 'satellite',
   viewDimension = '2d',
   cameraFocus,
   resetSignal = 0,
@@ -174,6 +242,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   speedMultiplier = 1,
   detourPolylines = [],
   layerToggles,
+  showSearchBar = true,
   heightClass = 'h-[580px]',
   onSelectEntity
 }) => {
@@ -182,16 +251,24 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [styleLoadedSeq, setStyleLoadedSeq] = useState(0);
 
+  // Geographic search bar state (rues, avenues, quartiers)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<LocationSuggestion[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+
   const toggles = useMemo<RealMapLayerToggles>(
     () => ({
       ...DEFAULT_TOGGLES,
       ...layerToggles,
-      showParkings: layerToggles?.showParkings ?? (mode === 'parking'),
+      showParkings: layerToggles?.showParkings ?? mode === 'parking',
       showTransit: layerToggles?.showTransit ?? (mode === 'public_transport' || mode === 'live_traffic')
     }),
     [layerToggles, mode]
   );
 
+  // Latest mutable refs so map click handlers never duplicate across renders
+  const dataRef = useRef({ segments, parkings });
+  dataRef.current = { segments, parkings };
   const playRef = useRef(isPlaying);
   const speedRef = useRef(speedMultiplier);
   const selectCbRef = useRef(onSelectEntity);
@@ -200,7 +277,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   selectCbRef.current = onSelectEntity;
 
   interface VehicleTrack {
-    coords: [number, number][]; // [lon, lat]
+    coords: [number, number][];
     progress: number;
     speedFactor: number;
     color: string;
@@ -208,68 +285,237 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   }
   const vehiclesRef = useRef<VehicleTrack[]>([]);
 
-  // 1. Initialize MapLibre GL real geographic map centered strictly on Casablanca
+  // Debounced OSM/Photon geographic search
+  useEffect(() => {
+    if (!showSearchBar || searchQuery.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.searchLocations(searchQuery.trim(), 5);
+        setSearchResults(res);
+      } catch {
+        setSearchResults([]);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchQuery, showSearchBar]);
+
+  // 1. Initialize MapLibre GL map centered strictly on Casablanca
   useEffect(() => {
     if (!webglOk || !containerRef.current || mapRef.current) return;
+    let cancelled = false;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: getStyleSpec(basemap),
-      center: [-7.5898, 33.5731], // Casablanca [lon, lat]
-      zoom: 12.2,
-      minZoom: 2,
-      maxZoom: 19,
-      pitch: viewDimension === '3d' ? 52 : 0,
-      bearing: viewDimension === '3d' ? -16 : 0,
-      antialias: true
+    buildMapStyle(basemap).then((initialStyle) => {
+      if (cancelled || !containerRef.current || mapRef.current) return;
+
+      const map = new maplibregl.Map({
+        container: containerRef.current,
+        style: initialStyle,
+        center: [-7.5898, 33.5731],
+        zoom: 12.4,
+        minZoom: 2,
+        maxZoom: 19,
+        pitch: viewDimension === '3d' ? 52 : 0,
+        bearing: viewDimension === '3d' ? -14 : 0,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
+        antialias: true
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+      map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+
+      map.on('style.load', () => {
+        setStyleLoadedSeq((s) => s + 1);
+      });
+
+      mapRef.current = map;
     });
-
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
-
-    map.on('style.load', () => {
-      setStyleLoadedSeq((s) => s + 1);
-    });
-
-    mapRef.current = map;
 
     return () => {
-      map.remove();
-      mapRef.current = null;
+      cancelled = true;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
     };
   }, [webglOk]);
 
-  // 2. Switch basemap style cleanly
+  // 2. Switch basemap mode cleanly
+  const firstBasemapRef = useRef(true);
   useEffect(() => {
+    if (firstBasemapRef.current) {
+      firstBasemapRef.current = false;
+      return;
+    }
     const map = mapRef.current;
     if (!map) return;
-    map.setStyle(getStyleSpec(basemap));
+    let cancelled = false;
+    buildMapStyle(basemap).then((spec) => {
+      if (!cancelled && mapRef.current) {
+        mapRef.current.setStyle(spec);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [basemap]);
 
-  // 3. Smooth 2D (pitch 0) <-> 3D tilted (pitch 54) + focus presets + reset
+  // 3. Smooth 2D <-> 3D transition & focus presets
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (cameraFocus) {
       map.easeTo({
         center: [cameraFocus.lon, cameraFocus.lat],
-        zoom: cameraFocus.zoom ?? 14.2,
+        zoom: cameraFocus.zoom ?? 14.3,
         pitch: viewDimension === '3d' ? 54 : 0,
-        bearing: viewDimension === '3d' ? -16 : 0,
-        duration: 850
+        bearing: viewDimension === '3d' ? -14 : 0,
+        duration: 750
       });
     } else {
       map.easeTo({
         center: [-7.5898, 33.5731],
-        zoom: 12.2,
+        zoom: 12.4,
         pitch: viewDimension === '3d' ? 52 : 0,
-        bearing: viewDimension === '3d' ? -16 : 0,
-        duration: 750
+        bearing: viewDimension === '3d' ? -14 : 0,
+        duration: 700
       });
     }
   }, [viewDimension, cameraFocus, resetSignal]);
 
-  // 4. Add/Update Real Geographic Sources & Layers whenever style reloads or data/mode changes
+  // 4. Attach interaction handlers once per style.load (never leaked!)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleLoadedSeq === 0) return;
+
+    const onRoadClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      const seg = dataRef.current.segments.find((s) => s.segment_id === f.properties.segment_id);
+      new maplibregl.Popup({ closeButton: true, maxWidth: '280px' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <strong>${f.properties.road_name}</strong><br/>
+            Vitesse: <b>${f.properties.speed} km/h</b> (Libre: ${f.properties.free_flow})<br/>
+            Congestion: <b>${f.properties.congestion_pct}%</b> · ${f.properties.level}<br/>
+            <span style="font-size:10px;color:#475569;">Origine: ${f.properties.source_type}</span>
+          </div>`
+        )
+        .addTo(map);
+      if (seg) {
+        selectCbRef.current?.({
+          type: 'road',
+          title: seg.road_name,
+          subtitle: `${seg.road_type || 'Artère OSM'} · ${seg.source_type}`,
+          segment: seg,
+          metrics: {
+            Vitesse: `${seg.current_speed_kmh} km/h`,
+            'Flux libre': `${seg.free_flow_speed_kmh} km/h`,
+            Saturation: `${Math.round(seg.congestion_ratio * 100)}%`,
+            État: seg.road_closure ? 'FERMÉE' : seg.congestion_level
+          }
+        });
+      }
+    };
+
+    const onParkingClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      const p = dataRef.current.parkings.find((x) => String(x.osm_id) === String(f.properties.osm_id));
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <strong>${f.properties.name}</strong><br/>
+            ${f.properties.status}<br/>
+            Capacité OSM: <b>${f.properties.capacity}</b><br/>
+            <span style="font-size:10px;color:#475569;">Disponibilité live: Non raccordée (REAL OSM)</span>
+          </div>`
+        )
+        .addTo(map);
+      if (p) {
+        selectCbRef.current?.({
+          type: 'parking',
+          title: p.name || `Parking OSM #${p.osm_id}`,
+          subtitle: f.properties.status,
+          parking: p,
+          metrics: {
+            'Capacité OSM': String(p.capacity ?? 'N/C'),
+            'Disponibilité live': 'Non raccordée'
+          }
+        });
+      }
+    };
+
+    const onIncidentClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <strong style="color:#e11d48;">${f.properties.title}</strong><br/>
+            ${f.properties.desc || ''}<br/>
+            <span style="font-size:10px;color:#475569;">Origine: ${f.properties.origin}</span>
+          </div>`
+        )
+        .addTo(map);
+      selectCbRef.current?.({
+        type: 'incident',
+        title: f.properties.title,
+        subtitle: f.properties.desc
+      });
+    };
+
+    const onRoundaboutClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <strong>${f.properties.name}</strong><br/>
+            Type OSM: ${f.properties.highway}<br/>
+            <span style="font-size:10px;color:#475569;">Intersection réelle (${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)})</span>
+          </div>`
+        )
+        .addTo(map);
+      selectCbRef.current?.({
+        type: 'intersection',
+        title: f.properties.name,
+        subtitle: `Carrefour OSM · ${f.properties.highway}`
+      });
+    };
+
+    map.on('click', 'lyr-traffic-roads', onRoadClick);
+    map.on('click', 'lyr-parkings', onParkingClick);
+    map.on('click', 'lyr-incidents', onIncidentClick);
+    map.on('click', 'lyr-roundabouts', onRoundaboutClick);
+
+    const interactiveIds = ['lyr-traffic-roads', 'lyr-parkings', 'lyr-incidents', 'lyr-roundabouts'];
+    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
+    const onLeave = () => { map.getCanvas().style.cursor = ''; };
+    interactiveIds.forEach((lid) => {
+      map.on('mouseenter', lid, onEnter);
+      map.on('mouseleave', lid, onLeave);
+    });
+
+    return () => {
+      map.off('click', 'lyr-traffic-roads', onRoadClick);
+      map.off('click', 'lyr-parkings', onParkingClick);
+      map.off('click', 'lyr-incidents', onIncidentClick);
+      map.off('click', 'lyr-roundabouts', onRoundaboutClick);
+      interactiveIds.forEach((lid) => {
+        map.off('mouseenter', lid, onEnter);
+        map.off('mouseleave', lid, onLeave);
+      });
+    };
+  }, [styleLoadedSeq]);
+
+  // 5. Update GeoJSON Data & Custom Layers on style/data change
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
@@ -277,33 +523,39 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
     const riskMap = new Map<string, RoadRiskSegment>();
     roadRisks.forEach((r) => riskMap.set(r.road_name, r));
 
-    // A. Real OSM 3D Buildings extrusion when vector style has 'protomaps' buildings
+    // Real 3D OSM Buildings extrusion (when protomaps vector source is loaded in Dark, Classic or Hybrid Satellite)
     try {
       const style = map.getStyle();
       const hasProtomaps = style?.sources && 'protomaps' in style.sources;
+      const beforeSymbol = (style?.layers || []).find((l: any) => l.type === 'symbol')?.id;
       if (hasProtomaps && !map.getLayer('casa-3d-buildings')) {
-        map.addLayer({
-          id: 'casa-3d-buildings',
-          source: 'protomaps',
-          'source-layer': 'buildings',
-          type: 'fill-extrusion',
-          minzoom: 13,
-          paint: {
-            'fill-extrusion-color': basemap === 'dark_vector' ? '#172542' : '#cbd5e1',
-            'fill-extrusion-height': ['coalesce', ['get', 'height'], 14],
-            'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
-            'fill-extrusion-opacity': viewDimension === '3d' && toggles.showBuildings3D ? 0.72 : 0
-          }
-        });
+        map.addLayer(
+          {
+            id: 'casa-3d-buildings',
+            source: 'protomaps',
+            'source-layer': 'buildings',
+            type: 'fill-extrusion',
+            minzoom: 13.5,
+            paint: {
+              'fill-extrusion-color':
+                basemap === 'dark' ? '#172542' : basemap === 'satellite' ? '#38bdf8' : '#cbd5e1',
+              'fill-extrusion-height': ['coalesce', ['get', 'height'], 14],
+              'fill-extrusion-base': ['coalesce', ['get', 'min_height'], 0],
+              'fill-extrusion-opacity':
+                viewDimension === '3d' && toggles.showBuildings3D ? (basemap === 'satellite' ? 0.35 : 0.7) : 0
+            }
+          },
+          beforeSymbol
+        );
       } else if (map.getLayer('casa-3d-buildings')) {
         map.setPaintProperty(
           'casa-3d-buildings',
           'fill-extrusion-opacity',
-          viewDimension === '3d' && toggles.showBuildings3D ? 0.72 : 0
+          viewDimension === '3d' && toggles.showBuildings3D ? (basemap === 'satellite' ? 0.35 : 0.7) : 0
         );
       }
     } catch {
-      // ignore if raster basemap
+      // Ignore on pure raster terrain mode
     }
 
     const upsertSource = (id: string, data: GeoJSON.GeoJSON) => {
@@ -312,7 +564,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       else map.addSource(id, { type: 'geojson', data });
     };
 
-    // B. Air Quality Geographic Heatmap (Commune observations / CAMS)
+    // Air Quality Heat Layer
     const aqFeatures: GeoJSON.Feature[] =
       mode === 'air_quality'
         ? Object.entries(CASABLANCA_COMMUNE_CENTROIDS).map(([name, pt]) => ({
@@ -329,25 +581,21 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         source: 'src-air-quality',
         paint: {
           'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 32, 15, 68],
-          'heatmap-opacity': 0.55,
+          'heatmap-opacity': 0.52,
           'heatmap-color': [
             'interpolate',
             ['linear'],
             ['heatmap-density'],
-            0,
-            'rgba(6,182,212,0)',
-            0.35,
-            'rgba(6,182,212,0.45)',
-            0.7,
-            'rgba(245,158,11,0.65)',
-            1,
-            'rgba(244,63,94,0.8)'
+            0, 'rgba(6,182,212,0)',
+            0.35, 'rgba(6,182,212,0.45)',
+            0.7, 'rgba(245,158,11,0.65)',
+            1, 'rgba(244,63,94,0.8)'
           ]
         }
       });
     }
 
-    // C. Real OSM Secondary/Primary Network & Roundabouts (casablanca_road_graph.json)
+    // Real OSM Secondary/Primary Edges
     const graphEdgeFeatures: GeoJSON.Feature[] =
       toggles.showOsmGraph && roadGraph?.edges
         ? roadGraph.edges.map((e) => ({
@@ -356,11 +604,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
               type: 'LineString',
               coordinates: e.coordinates.map(([lat, lon]) => [lon, lat])
             },
-            properties: {
-              name: e.name,
-              highway: e.highway,
-              maxspeed: e.maxspeed || 'N/C'
-            }
+            properties: { name: e.name, highway: e.highway }
           }))
         : [];
     upsertSource('src-osm-graph', { type: 'FeatureCollection', features: graphEdgeFeatures });
@@ -369,14 +613,11 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         id: 'lyr-osm-graph',
         type: 'line',
         source: 'src-osm-graph',
-        paint: {
-          'line-color': '#38bdf8',
-          'line-width': 1.4,
-          'line-opacity': 0.28
-        }
+        paint: { 'line-color': '#38bdf8', 'line-width': 1.3, 'line-opacity': 0.3 }
       });
     }
 
+    // Real OSM Roundabouts & Intersections
     const roundaboutFeatures: GeoJSON.Feature[] =
       toggles.showRoundabouts && roadGraph?.roundabouts
         ? roadGraph.roundabouts.map((r) => ({
@@ -392,30 +633,27 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         type: 'circle',
         source: 'src-roundabouts',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5.5],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 15, 5],
           'circle-color': '#0ea5e9',
           'circle-stroke-width': 1,
           'circle-stroke-color': '#ffffff',
-          'circle-opacity': 0.78
+          'circle-opacity': 0.8
         }
       });
     }
 
-    // D. Real Casablanca Traffic Corridors (Flow / Congestion / Risk / Predicted / Simulated)
+    // Traffic Corridors
     const roadFeatures: GeoJSON.Feature[] = toggles.showTrafficFlow
       ? segments
           .filter((s) => s.coordinates && s.coordinates.length >= 2)
           .map((seg) => ({
             type: 'Feature',
-            geometry: {
-              type: 'LineString',
-              coordinates: seg.coordinates.map(([lat, lon]) => [lon, lat])
-            },
+            geometry: { type: 'LineString', coordinates: seg.coordinates.map(([lat, lon]) => [lon, lat]) },
             properties: {
               segment_id: seg.segment_id,
               road_name: seg.road_name,
               color: computeSegmentColor(seg, mode, riskMap, airQualityAqi),
-              width: seg.road_closure ? 6.5 : mode === 'congestion' ? 4 + seg.congestion_ratio * 4 : 4.5,
+              width: seg.road_closure ? 6.5 : mode === 'congestion' ? 4 + seg.congestion_ratio * 3.5 : 4.2,
               speed: seg.current_speed_kmh,
               free_flow: seg.free_flow_speed_kmh,
               congestion_pct: Math.round(seg.congestion_ratio * 100),
@@ -434,9 +672,9 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': ['+', ['get', 'width'], 4],
-          'line-opacity': 0.22,
-          'line-blur': 3
+          'line-width': ['+', ['get', 'width'], 3.5],
+          'line-opacity': 0.24,
+          'line-blur': 2.5
         }
       });
     }
@@ -454,7 +692,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
 
-    // E. Alternative Detour Routes (Simulator)
+    // Alternative Detours
     const detourFeatures: GeoJSON.Feature[] = detourPolylines
       .filter((p) => p.length >= 2)
       .map((poly, idx) => ({
@@ -468,16 +706,11 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         id: 'lyr-detours',
         type: 'line',
         source: 'src-detours',
-        paint: {
-          'line-color': '#00f0ff',
-          'line-width': 4,
-          'line-dasharray': [2, 1.5],
-          'line-opacity': 0.92
-        }
+        paint: { 'line-color': '#00f0ff', 'line-width': 4, 'line-dasharray': [2, 1.5], 'line-opacity': 0.92 }
       });
     }
 
-    // F. Public Transport Routes & Stations (GTFS Casatramway + Busway)
+    // Transit GTFS Routes + Progressive Station Labels
     const transitLineFeatures: GeoJSON.Feature[] =
       toggles.showTransit && transit?.lines
         ? transit.lines
@@ -532,8 +765,28 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         }
       });
     }
+    if (!map.getLayer('lyr-transit-station-labels')) {
+      map.addLayer({
+        id: 'lyr-transit-station-labels',
+        type: 'symbol',
+        source: 'src-transit-stations',
+        minzoom: 13.8,
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 10.5,
+          'text-offset': [0, 1.1],
+          'text-anchor': 'top',
+          'text-allow-overlap': false
+        },
+        paint: {
+          'text-color': basemap === 'classic' ? '#0f172a' : '#fef08a',
+          'text-halo-color': basemap === 'classic' ? '#ffffff' : '#050914',
+          'text-halo-width': 1.6
+        }
+      });
+    }
 
-    // G. Smart Parkings (250 real OSM parkings)
+    // Parkings OSM
     const parkingFeatures: GeoJSON.Feature[] =
       toggles.showParkings && parkings.length
         ? parkings.map((p) => {
@@ -566,7 +819,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
 
-    // H. Incidents & Citizen Reports
+    // Incidents & Citizen Reports
     const incidentFeatures: GeoJSON.Feature[] = [];
     if (toggles.showIncidents) {
       incidents.forEach((inc) => {
@@ -601,16 +854,16 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         type: 'circle',
         source: 'src-incidents',
         paint: {
-          'circle-radius': 8,
+          'circle-radius': 7.5,
           'circle-color': '#f43f5e',
-          'circle-stroke-width': 2.5,
+          'circle-stroke-width': 2,
           'circle-stroke-color': '#ffffff',
           'circle-opacity': 0.92
         }
       });
     }
 
-    // I. Animated Vehicles GeoJSON Source (initialized empty, animated cleanly in RAF)
+    // Vehicles
     upsertSource('src-vehicles', { type: 'FeatureCollection', features: [] });
     if (!map.getLayer('lyr-vehicles')) {
       map.addLayer({
@@ -626,13 +879,12 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
 
-    // Build Vehicle Tracks strictly on real [lon, lat] polylines
     const tracks: VehicleTrack[] = [];
     if (toggles.showVehicles && toggles.showTrafficFlow) {
       segments.forEach((seg) => {
         if (!seg.coordinates || seg.coordinates.length < 2) return;
         const coordsLonLat = seg.coordinates.map(([lat, lon]) => [lon, lat] as [number, number]);
-        const count = seg.road_closure ? 2 : Math.max(2, Math.min(8, Math.round(2 + seg.congestion_ratio * 6)));
+        const count = seg.road_closure ? 2 : Math.max(2, Math.min(7, Math.round(2 + seg.congestion_ratio * 5)));
         const speedNorm = seg.road_closure ? 0 : Math.max(0.02, (seg.current_speed_kmh / 95) * 0.14);
         const col = seg.road_closure ? '#f43f5e' : seg.congestion_ratio >= 0.45 ? '#fbbf24' : '#67e8f9';
         for (let k = 0; k < count; k++) {
@@ -647,135 +899,9 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
     vehiclesRef.current = tracks;
-
-    // Bind click interactions once per style load
-    const handleRoadClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f?.properties) return;
-      const seg = segments.find((s) => s.segment_id === f.properties.segment_id);
-      new maplibregl.Popup({ closeButton: true, maxWidth: '280px' })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.road_name}</strong><br/>
-            Vitesse: <b>${f.properties.speed} km/h</b> (Libre: ${f.properties.free_flow})<br/>
-            Congestion: <b>${f.properties.congestion_pct}%</b> · ${f.properties.level}<br/>
-            <span style="font-size:10px;color:#475569;">Source: ${f.properties.source_type}</span>
-          </div>`
-        )
-        .addTo(map);
-      if (seg) {
-        selectCbRef.current?.({
-          type: 'road',
-          title: seg.road_name,
-          subtitle: `${seg.road_type || 'Artère OSM'} · ${seg.source_type}`,
-          segment: seg,
-          metrics: {
-            Vitesse: `${seg.current_speed_kmh} km/h`,
-            'Flux libre': `${seg.free_flow_speed_kmh} km/h`,
-            Saturation: `${Math.round(seg.congestion_ratio * 100)}%`,
-            État: seg.road_closure ? 'FERMÉE' : seg.congestion_level
-          }
-        });
-      }
-    };
-
-    const handleParkingClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f?.properties) return;
-      const p = parkings.find((x) => String(x.osm_id) === String(f.properties.osm_id));
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.name}</strong><br/>
-            ${f.properties.status}<br/>
-            Capacité OSM: <b>${f.properties.capacity}</b><br/>
-            <span style="font-size:10px;color:#475569;">Disponibilité live: Non raccordée (REAL OSM)</span>
-          </div>`
-        )
-        .addTo(map);
-      if (p) {
-        selectCbRef.current?.({
-          type: 'parking',
-          title: p.name || `Parking OSM #${p.osm_id}`,
-          subtitle: f.properties.status,
-          parking: p,
-          metrics: {
-            'Capacité OSM': String(p.capacity ?? 'N/C'),
-            'Disponibilité live': 'Non raccordée'
-          }
-        });
-      }
-    };
-
-    const handleIncidentClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f?.properties) return;
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong style="color:#e11d48;">${f.properties.title}</strong><br/>
-            ${f.properties.desc || ''}<br/>
-            <span style="font-size:10px;color:#475569;">Source: ${f.properties.origin}</span>
-          </div>`
-        )
-        .addTo(map);
-      selectCbRef.current?.({
-        type: 'incident',
-        title: f.properties.title,
-        subtitle: f.properties.desc
-      });
-    };
-
-    const handleRoundaboutClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f?.properties) return;
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.name}</strong><br/>
-            Type OSM: ${f.properties.highway}<br/>
-            <span style="font-size:10px;color:#475569;">Intersection réelle OSM (${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)})</span>
-          </div>`
-        )
-        .addTo(map);
-      selectCbRef.current?.({
-        type: 'intersection',
-        title: f.properties.name,
-        subtitle: `Carrefour OSM · ${f.properties.highway}`
-      });
-    };
-
-    map.off('click', 'lyr-traffic-roads', handleRoadClick);
-    map.on('click', 'lyr-traffic-roads', handleRoadClick);
-    map.off('click', 'lyr-parkings', handleParkingClick);
-    map.on('click', 'lyr-parkings', handleParkingClick);
-    map.off('click', 'lyr-incidents', handleIncidentClick);
-    map.on('click', 'lyr-incidents', handleIncidentClick);
-    map.off('click', 'lyr-roundabouts', handleRoundaboutClick);
-    map.on('click', 'lyr-roundabouts', handleRoundaboutClick);
-
-    ['lyr-traffic-roads', 'lyr-parkings', 'lyr-incidents', 'lyr-roundabouts'].forEach((lid) => {
-      map.on('mouseenter', lid, () => {
-        map.getCanvas().style.cursor = 'pointer';
-      });
-      map.on('mouseleave', lid, () => {
-        map.getCanvas().style.cursor = '';
-      });
-    });
-
-    return () => {
-      map.off('click', 'lyr-traffic-roads', handleRoadClick);
-      map.off('click', 'lyr-parkings', handleParkingClick);
-      map.off('click', 'lyr-incidents', handleIncidentClick);
-      map.off('click', 'lyr-roundabouts', handleRoundaboutClick);
-    };
   }, [styleLoadedSeq, segments, incidents, citizenReports, transit, parkings, roadRisks, roadGraph, airQualityAqi, mode, detourPolylines, toggles, basemap, viewDimension]);
 
-  // 5. GPU-Friendly Vehicle Animation Loop (throttled ~28 FPS for integrated GPUs)
+  // 6. Integrated-GPU Friendly Animation Loop (~24 FPS, skips when paused)
   useEffect(() => {
     if (!webglOk) return;
     let rafId = 0;
@@ -784,10 +910,10 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
 
     const step = (now: number) => {
       rafId = requestAnimationFrame(step);
-      if (now - lastDraw < 36) return; // ~28 FPS smooth without hammering integrated GPU
+      if (!playRef.current || now - lastDraw < 42) return;
       lastDraw = now;
 
-      const dt = Math.min((now - lastTick) / 1000, 0.12);
+      const dt = Math.min((now - lastTick) / 1000, 0.15);
       lastTick = now;
 
       const map = mapRef.current;
@@ -795,9 +921,8 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       const tracks = vehiclesRef.current;
       if (!src || !tracks.length) return;
 
-      const mult = playRef.current ? speedRef.current : 0;
+      const mult = speedRef.current;
       const features: GeoJSON.Feature[] = [];
-
       for (let i = 0; i < tracks.length; i++) {
         const t = tracks[i];
         if (!t.stopped && mult > 0) {
@@ -808,11 +933,12 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         const frac = fIdx - i0;
         const p0 = t.coords[i0];
         const p1 = t.coords[i0 + 1];
-        const lon = p0[0] + (p1[0] - p0[0]) * frac;
-        const lat = p0[1] + (p1[1] - p0[1]) * frac;
         features.push({
           type: 'Feature',
-          geometry: { type: 'Point', coordinates: [lon, lat] },
+          geometry: {
+            type: 'Point',
+            coordinates: [p0[0] + (p1[0] - p0[0]) * frac, p0[1] + (p1[1] - p0[1]) * frac]
+          },
           properties: { color: t.color }
         });
       }
@@ -823,7 +949,6 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [webglOk]);
 
-  // WebGL unavailable -> transparent fallback to real Leaflet TrafficMap
   if (!webglOk) {
     return (
       <TrafficMap
@@ -833,25 +958,74 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         citizenReports={citizenReports}
         heightClass={heightClass}
         onSelectSegment={(seg) =>
-          onSelectEntity?.(
-            seg
-              ? {
-                  type: 'road',
-                  title: seg.road_name,
-                  segment: seg
-                }
-              : null
-          )
+          onSelectEntity?.(seg ? { type: 'road', title: seg.road_name, segment: seg } : null)
         }
       />
     );
   }
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative w-full overflow-hidden rounded-2xl bg-[#0b1220] ${heightClass}`}
-      aria-label="Carte Géographique Interactive Casablanca 2D/3D"
-    />
+    <div className={`relative w-full overflow-hidden rounded-2xl bg-[#0b1220] ${heightClass}`}>
+      <div ref={containerRef} className="h-full w-full" aria-label="Carte Géographique Interactive Casablanca" />
+
+      {/* Integrated Search Input for Streets, Boulevards & Neighborhoods */}
+      {showSearchBar && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 w-64 sm:w-80 pointer-events-auto">
+          <div className="flex items-center rounded-xl border border-slate-200/80 dark:border-white/15 bg-white/92 dark:bg-[#070d1c]/90 backdrop-blur-xl px-2.5 py-1.5 shadow-lg">
+            <Search className="h-3.5 w-3.5 text-sky-500 dark:text-cyan-400 shrink-0 mr-2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => setShowDropdown(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setShowDropdown(true);
+              }}
+              placeholder="Rechercher rue, avenue, quartier..."
+              className="w-full bg-transparent text-[11px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchResults([]);
+                  setShowDropdown(false);
+                }}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {showDropdown && searchResults.length > 0 && (
+            <div className="mt-1 rounded-xl border border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#070d1c]/95 backdrop-blur-xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto">
+              {searchResults.map((loc, idx) => (
+                <button
+                  key={`${loc.lat}-${loc.lon}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setShowDropdown(false);
+                    setSearchQuery(loc.name);
+                    mapRef.current?.flyTo({ center: [loc.lon, loc.lat], zoom: 15, duration: 900 });
+                    if (mapRef.current) {
+                      new maplibregl.Popup({ closeButton: true })
+                        .setLngLat([loc.lon, loc.lat])
+                        .setHTML(`<div style="font-family:sans-serif;font-size:12px;color:#0f172a;"><strong>${loc.name}</strong><br/><span style="font-size:10px;color:#475569;">${loc.display_name}</span></div>`)
+                        .addTo(mapRef.current);
+                    }
+                  }}
+                  className="w-full text-left px-3 py-2 text-[11px] hover:bg-sky-50 dark:hover:bg-white/10 border-b border-slate-100 dark:border-white/5 last:border-0"
+                >
+                  <div className="font-bold text-slate-900 dark:text-white truncate">{loc.name}</div>
+                  <div className="text-[10px] text-slate-400 truncate">{loc.display_name}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 };

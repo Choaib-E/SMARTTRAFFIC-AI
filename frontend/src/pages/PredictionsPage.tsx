@@ -32,6 +32,7 @@ import {
   TrafficSegment
 } from '../types';
 import { useGeolocation } from '../context/GeolocationContext';
+import type { RealBasemapId } from '../components/CasablancaRealMap';
 import { DataOriginBadge, HudPanel } from '../components/ui';
 
 const CasablancaRealMap = lazy(() =>
@@ -75,6 +76,7 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
   const [shapGlobal, setShapGlobal] = useState<ShapSummaryResponse | null>(null);
   const [selectedCorridor, setSelectedCorridor] = useState<string>('ALL');
   const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
+  const [basemap, setBasemap] = useState<RealBasemapId>('satellite');
 
   const runPrediction = async (customOrig?: string, customHour?: number) => {
     setLoading(true);
@@ -245,6 +247,7 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
             <CasablancaRealMap
               segments={predictedSegments}
               mode="predicted_traffic"
+              basemap={basemap}
               viewDimension={viewDim}
               isPlaying
               heightClass="h-full rounded-none"
@@ -253,13 +256,26 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
               }}
             />
           </Suspense>
-          <button
-            type="button"
-            onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
-            className="absolute top-3 right-3 z-20 rounded-xl border border-violet-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-violet-300"
-          >
-            Vue {viewDim.toUpperCase()}
-          </button>
+          <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+            <select
+              value={basemap}
+              onChange={(e) => setBasemap(e.target.value as RealBasemapId)}
+              aria-label="Fond de carte Prédictions"
+              className="rounded-xl border border-violet-400/40 bg-[#050914]/90 px-2 py-1 text-[11px] font-bold text-slate-100"
+            >
+              <option value="satellite">Satellite Hybride</option>
+              <option value="classic">Plan Classique</option>
+              <option value="dark">Dark Map</option>
+              <option value="terrain">Terrain</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+              className="rounded-xl border border-violet-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-violet-300"
+            >
+              Vue {viewDim.toUpperCase()}
+            </button>
+          </div>
 
           {/* Prediction Result HUD */}
           {result && (
