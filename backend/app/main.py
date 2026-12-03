@@ -17,6 +17,10 @@ logger = logging.getLogger("smarttraffic.main")
 async def lifespan(app: FastAPI):
     # Démarrage
     logger.info("Démarrage de la plateforme SmartTraffic AI Backend...")
+    if settings.ENVIRONMENT.lower() == "production" and not settings.HAS_CUSTOM_JWT_SECRET:
+        logger.critical(
+            "SECURITE CRITIQUE: JWT_SECRET_KEY utilise la valeur par défaut en environnement production !"
+        )
     await connect_to_mongo()
     yield
     # Arrêt

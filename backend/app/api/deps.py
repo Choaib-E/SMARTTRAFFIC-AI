@@ -1,6 +1,7 @@
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from backend.app.core.config import settings
 from backend.app.core.security import decode_access_token
 from backend.app.database.mongodb import get_database
 
@@ -31,13 +32,24 @@ async def get_current_user(token: Optional[str] = Depends(oauth2_scheme)):
         if user:
             user["_id"] = str(user["_id"])
             return user
+        if settings.ENVIRONMENT.lower() == "production":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Compte utilisateur introuvable",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    elif settings.ENVIRONMENT.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service d'authentification indisponible",
+        )
 
-    # Fallback utilisateur admin par défaut pour développement
+    # Repli développement uniquement (sans élévation ADMIN automatique)
     return {
-        "_id": "dev_admin_id",
+        "_id": "dev_user_id",
         "email": email,
-        "full_name": "Administrateur SmartTraffic",
-        "role": "ADMIN",
+        "full_name": "Utilisateur Développement",
+        "role": "USER",
         "is_active": True
     }
 

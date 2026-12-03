@@ -305,7 +305,7 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
       </div>
 
       {/* FULL-SCREEN REAL GEOGRAPHIC MAP STAGE */}
-      <div className="relative rounded-3xl overflow-hidden border border-cyan-500/25 bg-[#070d1c] shadow-2xl h-[calc(100vh-250px)] min-h-[500px]">
+      <div className="relative rounded-3xl overflow-hidden border border-cyan-500/25 bg-[#070d1c] shadow-2xl h-[58dvh] min-h-[340px] sm:h-[calc(100dvh-240px)] sm:min-h-[480px]">
         <Suspense
           fallback={
             <div className="h-full w-full flex items-center justify-center text-cyan-300 text-xs font-mono">

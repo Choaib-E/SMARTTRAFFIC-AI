@@ -343,7 +343,7 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left/Center 3D Simulation Canvas + Timeline */}
         <div className="lg:col-span-8 space-y-3">
-          <div className="relative rounded-3xl overflow-hidden border border-amber-500/25 bg-[#050914] shadow-2xl h-[440px] sm:h-[520px]">
+          <div className="relative rounded-3xl overflow-hidden border border-amber-500/25 bg-[#050914] shadow-2xl h-[340px] sm:h-[480px] lg:h-[520px]">
             <Suspense
               fallback={
                 <div className="h-full w-full flex items-center justify-center text-amber-300 text-xs font-mono">

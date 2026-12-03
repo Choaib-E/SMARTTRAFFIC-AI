@@ -24,7 +24,7 @@ import {
   TrafficFlowResponse
 } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
-import { MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
+import { MAP_PROVIDERS, syncLeafletHybridOverlays, type UnifiedBasemapId } from '../config/mapConfig';
 
 type HeatmapLayerType =
   | 'traffic_density'
@@ -58,6 +58,7 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileRef = useRef<L.TileLayer | null>(null);
+  const roadsRef = useRef<L.TileLayer | null>(null);
   const labelsRef = useRef<L.TileLayer | null>(null);
   const heatLayerRef = useRef<L.LayerGroup | null>(null);
   const [basemap, setBasemap] = useState<UnifiedBasemapId>('satellite');
@@ -106,13 +107,10 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
       maxZoom: p.maxZoom,
       subdomains: p.subdomains || 'abc'
     }).addTo(map);
-    if (p.labelsOverlayUrl) {
-      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane'
-      }).addTo(map);
-    }
+    syncLeafletHybridOverlays(L, map, p, {
+      roadsRef,
+      labelsRef
+    });
     heatLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -127,17 +125,10 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
     if (!map || !tileRef.current) return;
     const p = MAP_PROVIDERS[basemap] || MAP_PROVIDERS.dark;
     tileRef.current.setUrl(p.url);
-    if (labelsRef.current) {
-      map.removeLayer(labelsRef.current);
-      labelsRef.current = null;
-    }
-    if (p.labelsOverlayUrl) {
-      labelsRef.current = L.tileLayer(p.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane'
-      }).addTo(map);
-    }
+    syncLeafletHybridOverlays(L, map, p, {
+      roadsRef,
+      labelsRef
+    });
   }, [basemap]);
 
   const activeCell = useMemo(
@@ -323,7 +314,7 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
       </div>
 
       {/* Full-Screen Spatial Map + Floating Controls */}
-      <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-rose-500/25 bg-[#050914] shadow-2xl h-[calc(100vh-260px)] min-h-[480px]">
+      <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-rose-500/25 bg-[#050914] shadow-2xl h-[58dvh] min-h-[340px] sm:h-[calc(100dvh-250px)] sm:min-h-[480px]">
         <div ref={mapContainerRef} className="h-full w-full z-10" />
 
         {/* Top-Left Time & Filter Floating HUD */}

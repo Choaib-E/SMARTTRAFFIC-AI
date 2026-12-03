@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { CommuneKPI, TrafficSegment } from '../types';
 import { getCommuneCentroid } from '../config/casablancaCommunes';
-import { MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
+import { MAP_PROVIDERS, syncLeafletHybridOverlays, type UnifiedBasemapId } from '../config/mapConfig';
 
 export type LabMapMetric = 'speed' | 'tti' | 'congestion';
 
@@ -55,6 +55,7 @@ export const CommunesLabMap: React.FC<CommunesLabMapProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileRef = useRef<L.TileLayer | null>(null);
+  const roadsTileRef = useRef<L.TileLayer | null>(null);
   const labelsTileRef = useRef<L.TileLayer | null>(null);
   const roadsGroupRef = useRef<L.LayerGroup | null>(null);
   const communesGroupRef = useRef<L.LayerGroup | null>(null);
@@ -78,13 +79,10 @@ export const CommunesLabMap: React.FC<CommunesLabMapProps> = ({
       subdomains: p.subdomains || 'abc'
     }).addTo(map);
 
-    if (p.labelsOverlayUrl) {
-      labelsTileRef.current = L.tileLayer(p.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane'
-      }).addTo(map);
-    }
+    syncLeafletHybridOverlays(L, map, p, {
+      roadsRef: roadsTileRef,
+      labelsRef: labelsTileRef
+    }, showLabels);
 
     roadsGroupRef.current = L.layerGroup().addTo(map);
     communesGroupRef.current = L.layerGroup().addTo(map);
@@ -103,18 +101,11 @@ export const CommunesLabMap: React.FC<CommunesLabMapProps> = ({
     tileRef.current.setUrl(p.url);
     tileRef.current.options.maxZoom = p.maxZoom;
 
-    if (labelsTileRef.current) {
-      map.removeLayer(labelsTileRef.current);
-      labelsTileRef.current = null;
-    }
-    if (p.labelsOverlayUrl) {
-      labelsTileRef.current = L.tileLayer(p.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane'
-      }).addTo(map);
-    }
-  }, [basemap]);
+    syncLeafletHybridOverlays(L, map, p, {
+      roadsRef: roadsTileRef,
+      labelsRef: labelsTileRef
+    }, showLabels);
+  }, [basemap, showLabels]);
 
   // Real Road Corridors Layer
   useEffect(() => {

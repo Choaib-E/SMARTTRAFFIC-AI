@@ -18,6 +18,10 @@ class Settings:
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
+    @property
+    def HAS_CUSTOM_JWT_SECRET(self) -> bool:
+        return bool(self.JWT_SECRET_KEY) and self.JWT_SECRET_KEY != "smarttraffic_super_secret_jwt_key_2026_casablanca"
+
     # MongoDB
     MONGO_ROOT_USERNAME: str = os.getenv("MONGO_ROOT_USERNAME", "smarttraffic_admin")
     MONGO_ROOT_PASSWORD: str = os.getenv("MONGO_ROOT_PASSWORD", "")

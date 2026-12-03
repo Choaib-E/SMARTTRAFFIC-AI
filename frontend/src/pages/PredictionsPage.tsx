@@ -242,7 +242,7 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
 
       {/* Animated 3D Prediction Propagation Map + Floating Result HUD */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border border-violet-500/25 bg-[#050914] shadow-2xl h-[430px] sm:h-[490px]">
+        <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border border-violet-500/25 bg-[#050914] shadow-2xl h-[340px] sm:h-[460px] lg:h-[500px]">
           <Suspense fallback={<div className="h-full flex items-center justify-center text-violet-300 text-xs font-mono">Chargement carte prédictive Casablanca...</div>}>
             <CasablancaRealMap
               segments={predictedSegments}

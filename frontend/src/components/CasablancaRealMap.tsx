@@ -20,6 +20,15 @@ import { TrafficMap } from './TrafficMap';
 
 export type RealBasemapId = UnifiedBasemapId;
 
+function escapeHtml(val: unknown): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export interface MapCameraFocus {
   lat: number;
   lon: number;
@@ -153,19 +162,33 @@ async function buildMapStyle(basemap: RealBasemapId): Promise<string | maplibreg
         tileSize: 256,
         attribution: MAP_PROVIDERS.satellite.attribution
       },
-      carto_labels: {
-        type: 'raster',
-        tiles: [
-          'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
-          'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
-          'https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png'
-        ],
-        tileSize: 256
-      }
+      ...(MAP_PROVIDERS.satellite.roadsOverlayUrl
+        ? {
+            esri_roads: {
+              type: 'raster',
+              tiles: [MAP_PROVIDERS.satellite.roadsOverlayUrl],
+              tileSize: 256
+            }
+          }
+        : {}),
+      ...(MAP_PROVIDERS.satellite.labelsOverlayUrl
+        ? {
+            esri_labels: {
+              type: 'raster',
+              tiles: [MAP_PROVIDERS.satellite.labelsOverlayUrl],
+              tileSize: 256
+            }
+          }
+        : {})
     },
     layers: [
       { id: 'esri-sat-base', type: 'raster', source: 'esri_sat', maxzoom: 18 },
-      { id: 'satellite-hybrid-labels', type: 'raster', source: 'carto_labels', maxzoom: 19 }
+      ...(MAP_PROVIDERS.satellite.roadsOverlayUrl
+        ? [{ id: 'satellite-hybrid-roads', type: 'raster' as const, source: 'esri_roads', maxzoom: 18 }]
+        : []),
+      ...(MAP_PROVIDERS.satellite.labelsOverlayUrl
+        ? [{ id: 'satellite-hybrid-labels', type: 'raster' as const, source: 'esri_labels', maxzoom: 18 }]
+        : [])
     ]
   };
 }
@@ -398,10 +421,10 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.road_name}</strong><br/>
-            Vitesse: <b>${f.properties.speed} km/h</b> (Libre: ${f.properties.free_flow})<br/>
-            Congestion: <b>${f.properties.congestion_pct}%</b> · ${f.properties.level}<br/>
-            <span style="font-size:10px;color:#475569;">Origine: ${f.properties.source_type}</span>
+            <strong>${escapeHtml(f.properties.road_name)}</strong><br/>
+            Vitesse: <b>${escapeHtml(f.properties.speed)} km/h</b> (Libre: ${escapeHtml(f.properties.free_flow)})<br/>
+            Congestion: <b>${escapeHtml(f.properties.congestion_pct)}%</b> · ${escapeHtml(f.properties.level)}<br/>
+            <span style="font-size:10px;color:#475569;">Origine: ${escapeHtml(f.properties.source_type)}</span>
           </div>`
         )
         .addTo(map);
@@ -429,9 +452,9 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.name}</strong><br/>
-            ${f.properties.status}<br/>
-            Capacité OSM: <b>${f.properties.capacity}</b><br/>
+            <strong>${escapeHtml(f.properties.name)}</strong><br/>
+            ${escapeHtml(f.properties.status)}<br/>
+            Capacité OSM: <b>${escapeHtml(f.properties.capacity)}</b><br/>
             <span style="font-size:10px;color:#475569;">Disponibilité live: Non raccordée (REAL OSM)</span>
           </div>`
         )
@@ -457,9 +480,9 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong style="color:#e11d48;">${f.properties.title}</strong><br/>
-            ${f.properties.desc || ''}<br/>
-            <span style="font-size:10px;color:#475569;">Origine: ${f.properties.origin}</span>
+            <strong style="color:#e11d48;">${escapeHtml(f.properties.title)}</strong><br/>
+            ${escapeHtml(f.properties.desc || '')}<br/>
+            <span style="font-size:10px;color:#475569;">Origine: ${escapeHtml(f.properties.origin)}</span>
           </div>`
         )
         .addTo(map);
@@ -477,8 +500,8 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
-            <strong>${f.properties.name}</strong><br/>
-            Type OSM: ${f.properties.highway}<br/>
+            <strong>${escapeHtml(f.properties.name)}</strong><br/>
+            Type OSM: ${escapeHtml(f.properties.highway)}<br/>
             <span style="font-size:10px;color:#475569;">Intersection réelle (${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)})</span>
           </div>`
         )
@@ -1012,7 +1035,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
                     if (mapRef.current) {
                       new maplibregl.Popup({ closeButton: true })
                         .setLngLat([loc.lon, loc.lat])
-                        .setHTML(`<div style="font-family:sans-serif;font-size:12px;color:#0f172a;"><strong>${loc.name}</strong><br/><span style="font-size:10px;color:#475569;">${loc.display_name}</span></div>`)
+                        .setHTML(`<div style="font-family:sans-serif;font-size:12px;color:#0f172a;"><strong>${escapeHtml(loc.name)}</strong><br/><span style="font-size:10px;color:#475569;">${escapeHtml(loc.display_name)}</span></div>`)
                         .addTo(mapRef.current);
                     }
                   }}

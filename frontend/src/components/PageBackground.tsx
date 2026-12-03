@@ -7,13 +7,13 @@ interface PageBackgroundProps {
 
 const ROLE_SCRIMS: Record<BackgroundRole, string> = {
   'hero-scrim':
-    'bg-gradient-to-b from-slate-50/88 via-slate-50/78 to-slate-100/95 dark:from-[#060a14]/86 dark:via-[#060a14]/74 dark:to-[#060a14]/94',
+    'bg-gradient-to-b from-slate-100/72 via-slate-50/58 to-slate-100/86 dark:from-[#060a14]/72 dark:via-[#060a14]/54 dark:to-[#060a14]/86',
   'editorial-scrim':
-    'bg-gradient-to-b from-slate-50/90 via-slate-50/84 to-slate-100/96 dark:from-[#060a14]/90 dark:via-[#060a14]/80 dark:to-[#060a14]/95',
+    'bg-gradient-to-b from-slate-100/76 via-slate-50/64 to-slate-100/88 dark:from-[#060a14]/76 dark:via-[#060a14]/60 dark:to-[#060a14]/88',
   'ambient-muted':
-    'bg-gradient-to-b from-slate-50/93 via-slate-50/90 to-slate-100/97 dark:from-[#060a14]/93 dark:via-[#060a14]/88 dark:to-[#060a14]/96',
+    'bg-gradient-to-b from-slate-100/82 via-slate-50/76 to-slate-100/90 dark:from-[#060a14]/82 dark:via-[#060a14]/74 dark:to-[#060a14]/90',
   'subtle-frame':
-    'bg-gradient-to-b from-slate-50/94 via-slate-50/92 to-slate-100/98 dark:from-[#060a14]/95 dark:via-[#060a14]/92 dark:to-[#060a14]/98',
+    'bg-gradient-to-b from-slate-100/80 via-slate-50/74 to-slate-100/90 dark:from-[#060a14]/80 dark:via-[#060a14]/72 dark:to-[#060a14]/90',
 };
 
 /**

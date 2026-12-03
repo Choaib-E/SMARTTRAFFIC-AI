@@ -7,7 +7,8 @@ import { api } from '../services/api';
 import { 
   MAP_PROVIDERS, 
   CASABLANCA_GEO_CONFIG,
-  GLOBAL_GEO_CONFIG
+  GLOBAL_GEO_CONFIG,
+  syncLeafletHybridOverlays
 } from '../config/mapConfig';
 import { 
   Layers, 
@@ -88,6 +89,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const roadsOverlayLayerRef = useRef<L.TileLayer | null>(null);
   const labelsOverlayLayerRef = useRef<L.TileLayer | null>(null);
   const layersRef = useRef<{
     roadBaseGroup: L.LayerGroup;
@@ -215,14 +217,10 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
 
     tileLayerRef.current = tileLayer;
 
-    if (provider.labelsOverlayUrl) {
-      labelsOverlayLayerRef.current = L.tileLayer(provider.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane',
-        opacity: 0.95
-      }).addTo(map);
-    }
+    syncLeafletHybridOverlays(L, map, provider, {
+      roadsRef: roadsOverlayLayerRef,
+      labelsRef: labelsOverlayLayerRef
+    });
 
     const motorwayGroup = L.layerGroup().addTo(map);
     const roadBaseGroup = L.layerGroup().addTo(map);
@@ -298,18 +296,10 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     tileLayerRef.current.setUrl(provider.url);
     tileLayerRef.current.options.maxZoom = provider.maxZoom;
 
-    if (labelsOverlayLayerRef.current) {
-      map.removeLayer(labelsOverlayLayerRef.current);
-      labelsOverlayLayerRef.current = null;
-    }
-    if (provider.labelsOverlayUrl) {
-      labelsOverlayLayerRef.current = L.tileLayer(provider.labelsOverlayUrl, {
-        maxZoom: 19,
-        subdomains: 'abc',
-        pane: 'overlayPane',
-        opacity: 0.95
-      }).addTo(map);
-    }
+    syncLeafletHybridOverlays(L, map, provider, {
+      roadsRef: roadsOverlayLayerRef,
+      labelsRef: labelsOverlayLayerRef
+    });
   }, [activeProviderId]);
 
   // Couche Autoroutes & Voies Express OSM (PBF)

@@ -12,7 +12,9 @@ import {
   Download,
   User,
   Search,
-  Bell
+  Bell,
+  Menu,
+  MapPin
 } from 'lucide-react';
 import { WeatherCurrent, UserProfile } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -28,6 +30,8 @@ interface HeaderProps {
   onOpenCommandPalette?: () => void;
   onOpenNotifications?: () => void;
   unreadNotificationsCount?: number;
+  onOpenMobileMenu?: () => void;
+  backgroundCaption?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -38,7 +42,9 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuth,
   onOpenCommandPalette,
   onOpenNotifications,
-  unreadNotificationsCount = 2
+  unreadNotificationsCount = 2,
+  onOpenMobileMenu,
+  backgroundCaption
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { location, isLoading: isLocating, error: locError, requestLocation } = useGeolocation();
@@ -88,10 +94,21 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 sm:h-16 w-full items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#060a14]/90 px-2.5 sm:px-6 backdrop-blur-xl transition-colors">
-      {/* Left: Operational Context & Quick Search */}
+    <header className="sticky top-0 z-30 flex h-14 sm:h-16 w-full items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/10 bg-white/62 dark:bg-[#060b18]/64 px-2.5 sm:px-6 backdrop-blur-lg transition-colors">
+      {/* Left: Mobile Drawer Button, Operational Context & Quick Search */}
       <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0">
-        <div className="flex items-center space-x-2">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Ouvrir le menu de navigation"
+            className="flex md:hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 dark:border-white/15 bg-white/75 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 shadow-xs"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
+
+        <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
           {isOnline ? (
             <>
               <span className="relative flex h-2.5 w-2.5">
@@ -126,6 +143,13 @@ export const Header: React.FC<HeaderProps> = ({
               ⌘K
             </kbd>
           </button>
+        )}
+
+        {backgroundCaption && (
+          <div className="hidden 2xl:flex items-center gap-1.5 rounded-full border border-slate-200/70 dark:border-white/10 bg-white/55 dark:bg-slate-900/50 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300 truncate max-w-[230px]">
+            <MapPin className="h-3 w-3 text-sky-600 dark:text-cyan-400 shrink-0" />
+            <span className="truncate">{backgroundCaption}</span>
+          </div>
         )}
       </div>
 

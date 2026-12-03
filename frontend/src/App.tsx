@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { PageBackground } from './components/PageBackground';
+import { getPageBackground } from './config/pageBackgrounds';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { NotificationCenter, NotificationItem } from './components/NotificationCenter';
@@ -65,6 +66,7 @@ const MainLayout: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1100 : false
   );
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [flow, setFlow] = useState<TrafficFlowResponse | null>(null);
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [transit, setTransit] = useState<TransitNetwork | null>(null);
@@ -305,6 +307,8 @@ const MainLayout: React.FC = () => {
         collapsed={sidebarCollapsed}
         setCollapsed={setSidebarCollapsed}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-hidden">
@@ -318,6 +322,8 @@ const MainLayout: React.FC = () => {
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
           unreadNotificationsCount={unreadCount}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          backgroundCaption={getPageBackground(activeTab).caption}
         />
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 md:px-8 pb-24 md:pb-8">

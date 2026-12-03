@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from backend.app.models.schemas import UserCreate, UserLogin, UserResponse, Token
+from backend.app.core.config import settings
 from backend.app.core.security import get_password_hash, verify_password, create_access_token
 from backend.app.database.mongodb import get_database
 from backend.app.api.deps import get_current_user
@@ -22,13 +23,18 @@ async def register(user_in: UserCreate, db = Depends(get_database)):
             "email": user_in.email,
             "hashed_password": get_password_hash(user_in.password),
             "full_name": user_in.full_name,
-            "role": user_in.role or "USER",
+            "role": "USER",
             "is_active": True,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
         res = await db["users"].insert_one(user_doc)
         user_id = str(res.inserted_id)
+    elif settings.ENVIRONMENT.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Base de données utilisateurs indisponible en production"
+        )
     else:
         user_id = "mem_user_id_01"
 
@@ -37,7 +43,7 @@ async def register(user_in: UserCreate, db = Depends(get_database)):
         id=user_id,
         email=user_in.email,
         full_name=user_in.full_name,
-        role=user_in.role or "USER",
+        role="USER",
         is_active=True
     )
     return Token(access_token=token, token_type="bearer", user=user_resp)
@@ -56,8 +62,13 @@ async def login(credentials: UserLogin, db = Depends(get_database)):
         full_name = user.get("full_name", credentials.email)
         role = user.get("role", "USER")
         is_active = user.get("is_active", True)
+    elif settings.ENVIRONMENT.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentification indisponible : base de données déconnectée"
+        )
     else:
-        # Mode démo si base non connectée
+        # Mode démo uniquement en développement local si MongoDB est hors ligne
         user_id = "mem_user_id_01"
         full_name = "Utilisateur Démo"
         role = "USER"
