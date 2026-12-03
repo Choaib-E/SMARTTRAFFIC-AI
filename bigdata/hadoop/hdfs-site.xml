@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!--
+  SmartTraffic AI - Configuration HDFS Site
+  Facteur de réplication optimisé pour cluster pseudo-distribué (1 réplica)
+-->
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+        <description>Facteur de réplication des blocs HDFS (1 pour cluster mono-noeud/développement)</description>
+    </property>
+    <property>
+        <name>dfs.blocksize</name>
+        <value>134217728</value>
+        <description>Taille standard des blocs HDFS (128 MB)</description>
+    </property>
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:///usr/local/hadoop/dfs/name</value>
+        <description>Chemin de persistance des métadonnées du NameNode (FSImage et EditLogs)</description>
+    </property>
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:///usr/local/hadoop/dfs/data</value>
+        <description>Chemin de stockage physique des blocs de données sur le DataNode</description>
+    </property>
+    <property>
+        <name>dfs.namenode.http-address</name>
+        <value>0.0.0.0:50070</value>
+        <description>Interface Web HTTP du NameNode (accessible depuis l'hôte sur port 9870 via mapping)</description>
+    </property>
+    <property>
+        <name>dfs.namenode.rpc-bind-host</name>
+        <value>0.0.0.0</value>
+        <description>Écoute RPC NameNode sur toutes les interfaces (host + réseau Docker)</description>
+    </property>
+    <property>
+        <name>dfs.namenode.servicerpc-bind-host</name>
+        <value>0.0.0.0</value>
+    </property>
+    <property>
+        <name>dfs.namenode.http-bind-host</name>
+        <value>0.0.0.0</value>
+    </property>
+    <property>
+        <name>dfs.datanode.address</name>
+        <value>0.0.0.0:50010</value>
+    </property>
+    <property>
+        <name>dfs.datanode.ipc.address</name>
+        <value>0.0.0.0:50020</value>
+    </property>
+    <property>
+        <name>dfs.datanode.http.address</name>
+        <value>0.0.0.0:50075</value>
+        <description>Interface Web HTTP du DataNode (accessible depuis l'hôte sur port 9864 via mapping)</description>
+    </property>
+    <property>
+        <name>dfs.permissions.enabled</name>
+        <value>false</value>
+        <description>Désactivation des restrictions POSIX strictes pour simplifier l'accès multi-conteneurs</description>
+    </property>
+    <property>
+        <name>dfs.webhdfs.enabled</name>
+        <value>true</value>
+        <description>Activation de WebHDFS pour accès REST API depuis FastAPI et les applications clientes</description>
+    </property>
+</configuration>

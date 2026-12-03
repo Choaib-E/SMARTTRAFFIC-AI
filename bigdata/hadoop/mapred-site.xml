@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!--
+  SmartTraffic AI - Configuration MapReduce Framework
+  Délégation du calcul MapReduce à YARN
+-->
+<configuration>
+    <property>
+        <name>mapreduce.framework.name</name>
+        <value>yarn</value>
+        <description>Exécution des jobs MapReduce via le gestionnaire de ressources YARN</description>
+    </property>
+    <property>
+        <name>yarn.app.mapreduce.am.resource.mb</name>
+        <value>1024</value>
+        <description>Mémoire allouée à l'ApplicationMaster MapReduce</description>
+    </property>
+    <property>
+        <name>mapreduce.map.memory.mb</name>
+        <value>1024</value>
+        <description>Mémoire allouée à chaque tâche Mapper</description>
+    </property>
+    <property>
+        <name>mapreduce.reduce.memory.mb</name>
+        <value>1024</value>
+        <description>Mémoire allouée à chaque tâche Reducer</description>
+    </property>
+    <property>
+        <name>mapreduce.map.java.opts</name>
+        <value>-Xmx768m</value>
+        <description>Heap Java pour les tâches Mapper</description>
+    </property>
+    <property>
+        <name>mapreduce.reduce.java.opts</name>
+        <value>-Xmx768m</value>
+        <description>Heap Java pour les tâches Reducer</description>
+    </property>
+</configuration>

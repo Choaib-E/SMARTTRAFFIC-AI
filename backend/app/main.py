@@ -1,0 +1,79 @@
+import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from backend.app.core.config import settings
+from backend.app.database.mongodb import connect_to_mongo, close_mongo_connection
+from backend.app.api.v1.routers import auth, traffic, predictions, routes, weather, analytics, admin, geocoding, smart_city
+
+# Configuration du logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("smarttraffic.main")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Démarrage
+    logger.info("Démarrage de la plateforme SmartTraffic AI Backend...")
+    await connect_to_mongo()
+    yield
+    # Arrêt
+    logger.info("Arrêt de la plateforme SmartTraffic AI Backend...")
+    await close_mongo_connection()
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="Plateforme intelligente de surveillance, d'analyse et de prédiction du trafic routier à Casablanca, Maroc.",
+    version=settings.VERSION,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    lifespan=lifespan
+)
+
+# Configuration CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Enregistrement des routeurs
+app.include_router(auth.router, prefix=settings.API_V1_STR)
+app.include_router(traffic.router, prefix=settings.API_V1_STR)
+app.include_router(predictions.router, prefix=settings.API_V1_STR)
+app.include_router(routes.router, prefix=settings.API_V1_STR)
+app.include_router(weather.router, prefix=settings.API_V1_STR)
+app.include_router(analytics.router, prefix=settings.API_V1_STR)
+app.include_router(admin.router, prefix=settings.API_V1_STR)
+app.include_router(geocoding.router, prefix=settings.API_V1_STR)
+app.include_router(smart_city.router, prefix=settings.API_V1_STR)
+
+@app.get("/", tags=["Racine"])
+async def root():
+    return {
+        "title": settings.PROJECT_NAME,
+        "description": "SmartTraffic AI — Surveillance, Analyse et Prédiction du Trafic à Casablanca",
+        "version": settings.VERSION,
+        "documentation": "/docs",
+        "status": "OPERATIONAL"
+    }
+
+@app.get("/api/health", tags=["Santé"])
+@app.get(f"{settings.API_V1_STR}/health", tags=["Santé"])
+async def health_check():
+    return {
+        "status": "ok",
+        "backend": "online",
+        "service": "SmartTraffic AI Backend",
+        "version": settings.VERSION,
+        "city": "Casablanca, Maroc"
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("backend.app.main:app", host="0.0.0.0", port=8000, reload=True)

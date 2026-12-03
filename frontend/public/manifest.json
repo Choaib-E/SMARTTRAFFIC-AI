@@ -1,0 +1,25 @@
+{
+  "name": "SmartTraffic AI — Casablanca",
+  "short_name": "SmartTraffic AI",
+  "description": "Plateforme Intelligente de Surveillance, Analyse et Prédiction du Trafic Urbain à Casablanca",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060a14",
+  "theme_color": "#0284c7",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/vite.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["navigation", "transport", "utilities"]
+}

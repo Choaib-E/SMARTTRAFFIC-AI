@@ -1,0 +1,77 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+dist/
+build/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Datasets and large files (both dataset/ and untouched root copies)
+dataset/raw/
+dataset/processed/
+Dataset for traffic analysis in Casablanca, Morocco/
+gtfs-tramway/
+*.osm.pbf
+*.parquet
+*.parquet.crc
+*.csv
+*.xlsx
+*.xls
+*.zip
+
+# Machine learning artifacts
+machine_learning/models/*
+!machine_learning/models/.gitkeep
+*.joblib
+*.pkl
+*.pickle
+*.onnx
+
+# Logs
+logs/
+*.log
+
+# Docker and temporary files
+*.tmp
+*.temp
+*.bak
+machine_learning/mlflow.db*
+dataset/kafka_buffer/
+backups/
+carto_sample.png
+voyager_sample.png

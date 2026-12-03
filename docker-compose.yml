@@ -1,0 +1,193 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: smarttraffic-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-smarttraffic_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-LA5BefIMM1_QYI_oUocmFHMcISJQS5jv}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-smarttraffic_db}
+    ports:
+      - "127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      smarttraffic_net:
+        aliases:
+          - mongodb
+          - smarttraffic-mongodb
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval \"quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)\""
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  hadoop-spark-cluster:
+    image: choaib-image
+    container_name: smarttraffic-hadoop-spark
+    hostname: smarttraffic-hadoop-spark
+    profiles:
+      - bigdata
+      - fullstack
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    entrypoint: ["/bin/bash", "/bigdata/scripts/docker_entrypoint.sh"]
+    environment:
+      - HADOOP_HOME=/usr/local/hadoop
+      - HADOOP_PREFIX=/usr/local/hadoop
+      - HADOOP_CONF_DIR=/usr/local/hadoop/etc/hadoop
+      - YARN_CONF_DIR=/usr/local/hadoop/etc/hadoop
+      - SPARK_HOME=/usr/local/spark-2.4.3-bin-without-hadoop-scala-2.12
+      - SPARK_MASTER_HOST=0.0.0.0
+      - HIVE_HOME=/usr/local/apache-hive-2.3.5-bin
+      - JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+    ports:
+      - "9870:50070"    # HDFS NameNode Web UI
+      - "9000:9000"     # HDFS NameNode RPC
+      - "8088:8088"     # YARN ResourceManager Web UI
+      - "9864:50075"    # HDFS DataNode Web UI
+      - "8042:8042"     # YARN NodeManager Web UI
+      - "8080:8080"     # Spark Master Web UI
+      - "7077:7077"     # Spark Master RPC
+      - "10000:10000"   # HiveServer2 Thrift
+      - "10002:10002"   # HiveServer2 Web UI
+    volumes:
+      - ./dataset:/dataset:ro
+      - ./bigdata:/bigdata
+      - ./bigdata/hadoop/core-site.xml:/usr/local/hadoop/etc/hadoop/core-site.xml:ro
+      - ./bigdata/hadoop/hdfs-site.xml:/usr/local/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./bigdata/hadoop/yarn-site.xml:/usr/local/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./bigdata/hadoop/mapred-site.xml:/usr/local/hadoop/etc/hadoop/mapred-site.xml:ro
+      - hadoop_data:/usr/local/hadoop/dfs
+    networks:
+      smarttraffic_net:
+        aliases:
+          - namenode
+          - resourcemanager
+          - spark-master
+          - hive-metastore
+          - hiveserver2
+          - hadoop-spark-cluster
+          - smarttraffic-hadoop-spark
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:50070/jmx >/dev/null && curl -sf http://localhost:8088/ws/v1/cluster/info >/dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 35s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: smarttraffic-backend
+    profiles:
+      - fullstack
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - MONGO_URI=mongodb://${MONGO_ROOT_USERNAME:-smarttraffic_admin}:${MONGO_ROOT_PASSWORD:-LA5BefIMM1_QYI_oUocmFHMcISJQS5jv}@mongodb:27017/${MONGO_DATABASE:-smarttraffic_db}?authSource=admin
+      - HDFS_NAMENODE_URL=hdfs://namenode:9000
+      - HDFS_WEB_URL=http://namenode:50070
+      - YARN_RM_URL=http://resourcemanager:8088
+      - SPARK_MASTER=spark://spark-master:7077
+      - HIVE_METASTORE_URI=thrift://hive-metastore:9083
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      smarttraffic_net:
+        aliases:
+          - backend
+          - smarttraffic-backend
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: smarttraffic-frontend
+    profiles:
+      - fullstack
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      smarttraffic_net:
+        aliases:
+          - frontend
+          - smarttraffic-frontend
+
+  postgis:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: smarttraffic-postgis
+    profiles:
+      - gis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smarttraffic_gis}
+      POSTGRES_USER: ${POSTGRES_USER:-smarttraffic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_GIS}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+      - ./database/postgis/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    networks:
+      smarttraffic_net:
+        aliases:
+          - postgis
+          - smarttraffic-postgis
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smarttraffic} -d ${POSTGRES_DB:-smarttraffic_gis}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: smarttraffic-kafka
+    profiles:
+      - streaming
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka_data:/tmp/kraft-combined-logs
+    networks:
+      smarttraffic_net:
+        aliases:
+          - kafka
+          - smarttraffic-kafka
+
+volumes:
+  mongodb_data:
+  hadoop_data:
+  postgis_data:
+  kafka_data:
+
+networks:
+  smarttraffic_net:
+    driver: bridge

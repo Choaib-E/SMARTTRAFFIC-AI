@@ -1,0 +1,19 @@
+# Configuration Déploiement Render pour Backend FastAPI & Modèle ML
+services:
+  - type: web
+    name: smarttraffic-backend
+    env: python
+    region: frankfurt
+    plan: free
+    buildCommand: "pip install -r backend/requirements.txt"
+    startCommand: "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: PROJECT_NAME
+        value: "SmartTraffic AI Casablanca"
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: "[\"https://smarttraffic-ai.vercel.app\", \"http://localhost:3000\", \"http://127.0.0.1:3000\"]"
