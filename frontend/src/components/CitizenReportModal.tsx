@@ -123,7 +123,7 @@ export const CitizenReportModal: React.FC<CitizenReportModalProps> = ({
           {/* Gravité */}
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-2">Niveau de gravité</label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {SEVERITIES.map((s) => (
                 <button
                   key={s.id}

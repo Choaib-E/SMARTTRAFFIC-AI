@@ -281,7 +281,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       )}
 
       {/* Main Bottom Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#060a14]/95 backdrop-blur-xl px-1 sm:px-2 md:hidden transition-colors pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex min-h-16 items-center justify-around border-t border-slate-200 dark:border-slate-800/80 bg-white/95 dark:bg-[#060a14]/95 backdrop-blur-xl px-1 sm:px-2 pt-1 md:hidden transition-colors pb-safe">
         {mainNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

@@ -1003,7 +1003,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
       )}
 
       {/* Top Left: Recherche Mondiale + Statut Zone + Actions */}
-      <div className="absolute top-3 left-3 z-[1000] flex flex-col space-y-2 pointer-events-auto max-w-[260px] sm:max-w-[300px]">
+      <div className="absolute top-3 left-3 z-[1000] flex flex-col space-y-2 pointer-events-auto max-w-[205px] sm:max-w-[280px] md:max-w-[300px]">
         {showGlobalSearch && (
           <div className="relative">
             <div className="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0a1020]/95 px-2.5 py-1.5 backdrop-blur-md shadow-md">

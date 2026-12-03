@@ -400,8 +400,12 @@ export const AnalyticsPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-24 md:pb-8">
       {/* SECTION A — EN-TÊTE PROFESSIONNEL */}
-      <Card variant="default" className="border-slate-200 dark:border-slate-800">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <Card variant="default" className="relative overflow-hidden border-slate-200 dark:border-slate-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-sky-500/8 via-transparent to-emerald-500/8 dark:from-cyan-500/10 dark:via-transparent dark:to-emerald-500/10"
+        />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-600 text-white">
@@ -580,10 +584,10 @@ export const AnalyticsPage: React.FC = () => {
                   showCommunesLayer={showCommunesLayer}
                   showRoadsLayer={showRoadsLayer}
                   showLabels={showMapLabels}
-                  heightClass="h-[420px]"
+                  heightClass="h-[300px] sm:h-[380px] md:h-[420px]"
                 />
               ) : (
-                <div className="h-[420px] flex items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
+                <div className="h-[300px] sm:h-[380px] md:h-[420px] flex items-center justify-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-400">
                   Aucune commune disponible pour la carte.
                 </div>
               )}
@@ -620,7 +624,7 @@ export const AnalyticsPage: React.FC = () => {
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Ce graphe montre les 2 liaisons géographiques les plus proches de chaque commune pour comparer l'homogénéité du TTI entre zones voisines (non substituable à une carte routière).
               </p>
-              <svg viewBox="0 0 600 290" className="w-full h-[380px] rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+              <svg viewBox="0 0 600 290" className="w-full h-[230px] sm:h-[320px] md:h-[380px] rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
                 {spatialGraph.edges.map((e, i) => (
                   <line
                     key={i}

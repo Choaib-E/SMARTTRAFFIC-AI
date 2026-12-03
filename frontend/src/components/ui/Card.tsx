@@ -13,8 +13,8 @@ export const Card: React.FC<CardProps> = ({
   ...props
 }) => {
   const variantStyles = {
-    default: 'border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0a1020]/90 shadow-sm dark:shadow-panel',
-    subtle: 'border border-slate-200/60 dark:border-slate-800/50 bg-slate-50/60 dark:bg-slate-900/40',
+    default: 'border border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-[#0a1020]/93 backdrop-blur-md shadow-sm dark:shadow-panel',
+    subtle: 'border border-slate-200/75 dark:border-slate-800/70 bg-slate-50/88 dark:bg-slate-900/78 backdrop-blur-sm',
     elevated: 'border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0e172c] shadow-lg dark:shadow-2xl',
     glass: 'glass-panel'
   };

@@ -164,7 +164,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* Interactive Real Geographic Casablanca Map */}
-        <div className="relative h-[530px] sm:h-[610px] lg:h-[660px] w-full">
+        <div className="relative h-[400px] sm:h-[540px] lg:h-[660px] w-full">
           <Suspense
             fallback={
               <div className="h-full w-full flex items-center justify-center bg-[#070d1c] text-cyan-300 text-xs font-mono">

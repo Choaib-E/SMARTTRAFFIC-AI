@@ -1261,7 +1261,7 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
                 <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">Norme WLTP</span>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {[
                   { id: 'gasoline', label: 'Essence' },
                   { id: 'diesel', label: 'Diesel' },
@@ -1423,7 +1423,7 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
                       {isSelected && <CheckCircle2 className="h-4 w-4 text-sky-500 shrink-0" />}
                     </div>
 
-                    <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 text-center">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 text-center">
                       <div>
                         <div className="text-[10px] text-slate-400">Durée</div>
                         <div className="text-sm font-extrabold text-slate-900 dark:text-white">{Math.round(r.duration_min)} min</div>
@@ -1567,7 +1567,7 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
               segments={routeData?.in_casablanca ? flowSegments : []}
               incidents={routeData?.in_casablanca ? incidents : []}
               transit={transitData}
-              heightClass="h-[480px] sm:h-[580px]"
+              heightClass="h-[340px] sm:h-[480px] md:h-[580px]"
               showDetailsPanel={false}
               showGlobalSearch={false}
               activeRoutePolyline={activePolyline}

@@ -4,6 +4,7 @@ import { GeolocationProvider, useGeolocation } from './context/GeolocationContex
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { PageBackground } from './components/PageBackground';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { NotificationCenter, NotificationItem } from './components/NotificationCenter';
@@ -61,7 +62,9 @@ const MainLayout: React.FC = () => {
   const { location } = useGeolocation();
 
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1100 : false
+  );
   const [flow, setFlow] = useState<TrafficFlowResponse | null>(null);
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [transit, setTransit] = useState<TransitNetwork | null>(null);
@@ -293,7 +296,9 @@ const MainLayout: React.FC = () => {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] font-sans transition-colors duration-250">
+    <div className="relative flex h-[100dvh] w-full overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] font-sans transition-colors duration-250">
+      <PageBackground activeTab={activeTab} />
+
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -302,7 +307,7 @@ const MainLayout: React.FC = () => {
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
 
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-hidden">
         <Header
           weather={weather}
           onRefresh={loadData}
@@ -315,7 +320,7 @@ const MainLayout: React.FC = () => {
           unreadNotificationsCount={unreadCount}
         />
 
-        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 md:px-8 pb-20 md:pb-8">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 md:px-8 pb-24 md:pb-8">
           <div className="mx-auto max-w-7xl">
             <ErrorBoundary fallbackTitle="Erreur dans le tableau de bord">
               <AnimatePresence mode="wait">
@@ -391,7 +396,7 @@ const MainLayout: React.FC = () => {
                         segments={flow?.segments || []}
                         incidents={incidents}
                         transit={transit}
-                        heightClass="h-[calc(100vh-225px)] min-h-[480px]"
+                        heightClass="h-[calc(100dvh-235px)] min-h-[340px] sm:min-h-[480px]"
                         citizenReports={citizenReports}
                         onVoteReport={handleVoteCitizenReport}
                         anomalies={anomalies}

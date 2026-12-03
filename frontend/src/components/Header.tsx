@@ -88,9 +88,9 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#060a14]/90 px-3 sm:px-6 backdrop-blur-xl transition-colors">
+    <header className="sticky top-0 z-30 flex h-14 sm:h-16 w-full items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#060a14]/90 px-2.5 sm:px-6 backdrop-blur-xl transition-colors">
       {/* Left: Operational Context & Quick Search */}
-      <div className="flex items-center space-x-2 sm:space-x-3">
+      <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0">
         <div className="flex items-center space-x-2">
           {isOnline ? (
             <>
@@ -117,12 +117,12 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="flex items-center space-x-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 px-2.5 sm:px-3 py-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-700 transition-all shadow-xs"
+            className="flex items-center space-x-1.5 sm:space-x-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 px-2.5 sm:px-3 py-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-slate-700 transition-all shadow-xs min-w-0 max-w-[130px] sm:max-w-none shrink-0"
           >
-            <Search className="h-3.5 w-3.5 text-slate-400" />
-            <span className="hidden md:inline text-slate-400">Rechercher...</span>
-            <span className="inline md:hidden text-slate-400">Chercher</span>
-            <kbd className="hidden sm:inline-flex items-center rounded bg-white dark:bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono font-semibold text-slate-400 border border-slate-200 dark:border-slate-700">
+            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <span className="hidden md:inline text-slate-400 truncate">Rechercher...</span>
+            <span className="inline md:hidden text-slate-400 truncate">Chercher</span>
+            <kbd className="hidden sm:inline-flex items-center rounded bg-white dark:bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono font-semibold text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
               ⌘K
             </kbd>
           </button>
@@ -130,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right: Telemetry & Actions */}
-      <div className="flex items-center space-x-1.5 sm:space-x-2.5">
+      <div className="flex items-center space-x-1 sm:space-x-2.5 shrink-0">
         <div className="hidden lg:flex items-center space-x-1.5 rounded-xl border border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/50 px-2.5 py-1 text-xs font-mono text-slate-700 dark:text-slate-300">
           <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-400" />
           <span>{timeStr || '12:00:00'}</span>

@@ -28,7 +28,7 @@ export const HudPanel: React.FC<HudPanelProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-2xl border bg-white/85 dark:bg-[#070d1c]/82 backdrop-blur-xl transition-all duration-300 ${ACCENT_BORDER[accent]} ${className}`}
+      className={`rounded-2xl border bg-white/92 dark:bg-[#070d1c]/88 backdrop-blur-xl transition-all duration-300 ${ACCENT_BORDER[accent]} ${className}`}
     >
       {(title || rightSlot) && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-200/70 dark:border-white/10">
