@@ -13,7 +13,10 @@ import {
   Search,
   Bell,
   Building2,
-  Layers
+  Layers,
+  Box,
+  Sliders,
+  Flame
 } from 'lucide-react';
 
 interface BottomNavProps {
@@ -37,8 +40,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   const mainNavItems = [
     { id: 'dashboard', label: 'Contrôle', icon: Activity },
-    { id: 'map', label: 'Carte', icon: Map },
-    { id: 'predictions', label: 'Studio IA', icon: BrainCircuit },
+    { id: 'digitaltwin', label: 'Jumeau 3D', icon: Box },
+    { id: 'simulator', label: 'Simuler', icon: Sliders },
     { id: 'routes', label: 'Trajets', icon: Navigation },
   ];
 
@@ -103,6 +106,60 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             </div>
 
             <div className="space-y-1.5 pt-2">
+              <button
+                type="button"
+                onClick={() => { setActiveTab('heatmap'); setMoreOpen(false); }}
+                className={`flex w-full items-center justify-between rounded-xl p-3 text-xs font-semibold transition-all ${
+                  activeTab === 'heatmap'
+                    ? 'bg-sky-50 dark:bg-cyan-500/10 text-sky-600 dark:text-cyan-400 border border-sky-200 dark:border-cyan-500/30'
+                    : 'text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800/60'
+                }`}
+              >
+                <div className="flex items-center space-x-3">
+                  <Flame className="h-4 w-4 text-rose-500" />
+                  <div className="text-left">
+                    <p className="font-bold">Heatmap 24h</p>
+                    <p className="text-[10px] text-slate-400">Congestion, risques, parkings, air</p>
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('predictions'); setMoreOpen(false); }}
+                className={`flex w-full items-center justify-between rounded-xl p-3 text-xs font-semibold transition-all ${
+                  activeTab === 'predictions'
+                    ? 'bg-sky-50 dark:bg-cyan-500/10 text-sky-600 dark:text-cyan-400 border border-sky-200 dark:border-cyan-500/30'
+                    : 'text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800/60'
+                }`}
+              >
+                <div className="flex items-center space-x-3">
+                  <BrainCircuit className="h-4 w-4 text-violet-500" />
+                  <div className="text-left">
+                    <p className="font-bold">Prédictions IA & SHAP</p>
+                    <p className="text-[10px] text-slate-400">Timeline & propagation 3D</p>
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setActiveTab('map'); setMoreOpen(false); }}
+                className={`flex w-full items-center justify-between rounded-xl p-3 text-xs font-semibold transition-all ${
+                  activeTab === 'map'
+                    ? 'bg-sky-50 dark:bg-cyan-500/10 text-sky-600 dark:text-cyan-400 border border-sky-200 dark:border-cyan-500/30'
+                    : 'text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-slate-800/60'
+                }`}
+              >
+                <div className="flex items-center space-x-3">
+                  <Map className="h-4 w-4 text-emerald-500" />
+                  <div className="text-left">
+                    <p className="font-bold">Carte Monde Leaflet</p>
+                    <p className="text-[10px] text-slate-400">OSM, Satellite ESRI & Signalements</p>
+                  </div>
+                </div>
+              </button>
+
               <button
                 type="button"
                 onClick={() => { setActiveTab('smartcity'); setMoreOpen(false); }}
@@ -251,7 +308,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           type="button"
           onClick={() => setMoreOpen(!moreOpen)}
           className={`flex flex-col items-center justify-center flex-1 h-full py-1 transition-all relative ${
-            moreOpen || activeTab === 'analytics' || activeTab === 'bigdata' || activeTab === 'admin' || activeTab === 'smartcity' || activeTab === 'mlops'
+            moreOpen || ['analytics', 'bigdata', 'admin', 'smartcity', 'mlops', 'heatmap', 'predictions', 'map'].includes(activeTab)
               ? 'text-sky-600 dark:text-cyan-400 font-bold'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}

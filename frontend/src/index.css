@@ -81,6 +81,25 @@
   box-shadow: 0 0 15px rgba(0, 240, 255, 0.35);
 }
 
+.glow-purple {
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.3);
+}
+
+.hud-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Custom telemetry scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

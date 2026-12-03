@@ -43,6 +43,10 @@ export default {
         sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace', 'ui-monospace'],
       },
+      gridTemplateColumns: {
+        24: 'repeat(24, minmax(0, 1fr))',
+        25: '48px repeat(24, minmax(0, 1fr))',
+      },
       boxShadow: {
         'glow-cyan': '0 0 20px -5px rgba(0, 240, 255, 0.3)',
         'glow-blue': '0 0 20px -5px rgba(37, 99, 235, 0.25)',

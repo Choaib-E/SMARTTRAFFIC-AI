@@ -10,7 +10,9 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom'],
           'vendor-leaflet': ['leaflet'],
           'vendor-recharts': ['recharts'],
-          'vendor-icons': ['lucide-react']
+          'vendor-icons': ['lucide-react'],
+          'vendor-three': ['three'],
+          'vendor-motion': ['framer-motion']
         }
       }
     }

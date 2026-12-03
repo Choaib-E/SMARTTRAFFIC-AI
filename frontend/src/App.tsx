@@ -14,10 +14,15 @@ import { TrafficMap } from './components/TrafficMap';
 import { PredictionsPage } from './pages/PredictionsPage';
 import { RoutesPage } from './pages/RoutesPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AnimatePresence } from 'framer-motion';
+import { PageTransitionShell } from './components/ui';
 import { AdminPage } from './pages/AdminPage';
 import { BigDataControlCenterPage } from './pages/BigDataControlCenterPage';
 import { SmartCityHubPage } from './pages/SmartCityHubPage';
 import { DataMLOpsPage } from './pages/DataMLOpsPage';
+import { DigitalTwinPage } from './pages/DigitalTwinPage';
+import { TrafficSimulatorPage } from './pages/TrafficSimulatorPage';
+import { TrafficHeatmapPage } from './pages/TrafficHeatmapPage';
 import { api } from './services/api';
 import {
   TrafficFlowResponse,
@@ -237,7 +242,7 @@ const MainLayout: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
-    if (tabParam && ['dashboard', 'map', 'predictions', 'routes', 'analytics', 'smartcity', 'mlops', 'bigdata', 'admin'].includes(tabParam)) {
+    if (tabParam && ['dashboard', 'digitaltwin', 'simulator', 'heatmap', 'map', 'predictions', 'routes', 'analytics', 'smartcity', 'mlops', 'bigdata', 'admin'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
     api.getMe().then((u) => { if (u) setUser(u); }).catch(() => {});
@@ -313,94 +318,118 @@ const MainLayout: React.FC = () => {
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 md:px-8 pb-20 md:pb-8">
           <div className="mx-auto max-w-7xl">
             <ErrorBoundary fallbackTitle="Erreur dans le tableau de bord">
-              {activeTab === 'dashboard' && (
-                <DashboardPage
-                  flow={flow}
-                  incidents={incidents}
-                  transit={transit}
-                  setActiveTab={setActiveTab}
-                  citizenReports={citizenReports}
-                  anomalies={anomalies}
-                  onVoteReport={handleVoteCitizenReport}
-                  onOpenReportModal={() => {
-                    setPickedReportCoords(null);
-                    setReportModalOpen(true);
-                  }}
-                />
-              )}
+              <AnimatePresence mode="wait">
+                <PageTransitionShell key={activeTab}>
+                  {activeTab === 'dashboard' && (
+                    <DashboardPage
+                      flow={flow}
+                      incidents={incidents}
+                      transit={transit}
+                      weather={weather}
+                      setActiveTab={setActiveTab}
+                      citizenReports={citizenReports}
+                      anomalies={anomalies}
+                      onVoteReport={handleVoteCitizenReport}
+                      onOpenReportModal={() => {
+                        setPickedReportCoords(null);
+                        setReportModalOpen(true);
+                      }}
+                    />
+                  )}
 
-              {activeTab === 'map' && (
-                <div className="space-y-4 pb-20 md:pb-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                        Cartographie Haute Résolution — Monde & Casablanca
-                      </h1>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        OpenStreetMap / ESRI • Casatramway GTFS (T1-T4, BW1-BW2) • Gares ONCF • Signalements Citoyens ({citizenReports.length})
-                      </p>
-                    </div>
-                    <div className="flex items-center space-x-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setMapReportPickMode(!mapReportPickMode)}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 border transition-all ${
-                          mapReportPickMode
-                            ? 'bg-amber-600 text-white border-amber-500 shadow'
-                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-500'
-                        }`}
-                      >
-                        <Crosshair className="h-3.5 w-3.5" />
-                        <span>{mapReportPickMode ? 'Cliquer sur la carte...' : 'Pointer sur carte'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPickedReportCoords(null);
+                  {activeTab === 'digitaltwin' && (
+                    <DigitalTwinPage
+                      flow={flow}
+                      incidents={incidents}
+                      citizenReports={citizenReports}
+                      transit={transit}
+                      setActiveTab={setActiveTab}
+                    />
+                  )}
+
+                  {activeTab === 'simulator' && <TrafficSimulatorPage flow={flow} />}
+                  {activeTab === 'heatmap' && <TrafficHeatmapPage flow={flow} />}
+
+                  {activeTab === 'map' && (
+                    <div className="space-y-4 pb-20 md:pb-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                            Cartographie Haute Résolution — Monde & Casablanca
+                          </h1>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            OpenStreetMap / ESRI • Casatramway GTFS (T1-T4, BW1-BW2) • Gares ONCF • Signalements Citoyens ({citizenReports.length})
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setMapReportPickMode(!mapReportPickMode)}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 border transition-all ${
+                              mapReportPickMode
+                                ? 'bg-amber-600 text-white border-amber-500 shadow'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-500'
+                            }`}
+                          >
+                            <Crosshair className="h-3.5 w-3.5" />
+                            <span>{mapReportPickMode ? 'Cliquer sur la carte...' : 'Pointer sur carte'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPickedReportCoords(null);
+                              setReportModalOpen(true);
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center space-x-1.5 shadow"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <span>Signaler Incident</span>
+                          </button>
+                        </div>
+                      </div>
+                      <TrafficMap
+                        segments={flow?.segments || []}
+                        incidents={incidents}
+                        transit={transit}
+                        heightClass="h-[calc(100vh-225px)] min-h-[480px]"
+                        citizenReports={citizenReports}
+                        onVoteReport={handleVoteCitizenReport}
+                        anomalies={anomalies}
+                        mapPickMode={mapReportPickMode ? 'waypoint' : null}
+                        onCancelPickMode={() => setMapReportPickMode(false)}
+                        onMapClickPick={(lat, lon) => {
+                          setMapReportPickMode(false);
+                          setPickedReportCoords({ lat, lon });
                           setReportModalOpen(true);
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center space-x-1.5 shadow"
-                      >
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        <span>Signaler Incident</span>
-                      </button>
+                      />
                     </div>
-                  </div>
-                  <TrafficMap
-                    segments={flow?.segments || []}
-                    incidents={incidents}
-                    transit={transit}
-                    heightClass="h-[calc(100vh-225px)] min-h-[480px]"
-                    citizenReports={citizenReports}
-                    onVoteReport={handleVoteCitizenReport}
-                    anomalies={anomalies}
-                    mapPickMode={mapReportPickMode ? 'waypoint' : null}
-                    onCancelPickMode={() => setMapReportPickMode(false)}
-                    onMapClickPick={(lat, lon) => {
-                      setMapReportPickMode(false);
-                      setPickedReportCoords({ lat, lon });
-                      setReportModalOpen(true);
-                    }}
-                  />
-                </div>
-              )}
+                  )}
 
-              {activeTab === 'predictions' && <PredictionsPage />}
-              {activeTab === 'routes' && (
-                <RoutesPage
-                  flowSegments={flow?.segments || []}
-                  incidents={incidents}
-                  transitData={transit}
-                  citizenReports={citizenReports}
-                  anomalies={anomalies}
-                  onVoteReport={handleVoteCitizenReport}
-                />
-              )}
-              {activeTab === 'analytics' && <AnalyticsPage />}
-              {activeTab === 'smartcity' && <SmartCityHubPage />}
-              {activeTab === 'mlops' && <DataMLOpsPage />}
-              {activeTab === 'bigdata' && <BigDataControlCenterPage />}
-              {activeTab === 'admin' && <AdminPage />}
+                  {activeTab === 'predictions' && <PredictionsPage flow={flow} />}
+                  {activeTab === 'routes' && (
+                    <RoutesPage
+                      flowSegments={flow?.segments || []}
+                      incidents={incidents}
+                      transitData={transit}
+                      citizenReports={citizenReports}
+                      anomalies={anomalies}
+                      onVoteReport={handleVoteCitizenReport}
+                    />
+                  )}
+                  {activeTab === 'analytics' && <AnalyticsPage />}
+                  {activeTab === 'smartcity' && (
+                    <SmartCityHubPage
+                      transit={transit}
+                      citizenReports={citizenReports}
+                      incidents={incidents}
+                    />
+                  )}
+                  {activeTab === 'mlops' && <DataMLOpsPage />}
+                  {activeTab === 'bigdata' && <BigDataControlCenterPage />}
+                  {activeTab === 'admin' && <AdminPage />}
+                </PageTransitionShell>
+              </AnimatePresence>
             </ErrorBoundary>
           </div>
         </main>

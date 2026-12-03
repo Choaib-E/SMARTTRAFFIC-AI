@@ -16,7 +16,10 @@ import {
   ArrowRight,
   Sparkles,
   Building2,
-  Layers
+  Layers,
+  Box,
+  Sliders,
+  Flame
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useGeolocation } from '../context/GeolocationContext';
@@ -119,6 +122,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       category: 'Navigation',
       icon: <BarChart3 className="h-4 w-4 text-amber-500" />,
       action: () => { setActiveTab('analytics'); onClose(); }
+    },
+    {
+      id: 'nav-digitaltwin',
+      title: 'Jumeau Numérique 3D (9 Modes)',
+      subtitle: 'Trafic, Densité, Vitesse, Risque, Air, Tram, Parkings',
+      category: 'Navigation',
+      icon: <Box className="h-4 w-4 text-cyan-400" />,
+      action: () => { setActiveTab('digitaltwin'); onClose(); }
+    },
+    {
+      id: 'nav-simulator',
+      title: 'Simulateur de Trafic Interactif',
+      subtitle: '8 scénarios, propagation réseau BPR & délestages',
+      category: 'Navigation',
+      icon: <Sliders className="h-4 w-4 text-amber-400" />,
+      action: () => { setActiveTab('simulator'); onClose(); }
+    },
+    {
+      id: 'nav-heatmap',
+      title: 'Heatmap Spatio-Temporelle 24h',
+      subtitle: 'Animation journée 00h–23h, 6 couches & grille 7×24',
+      category: 'Navigation',
+      icon: <Flame className="h-4 w-4 text-rose-400" />,
+      action: () => { setActiveTab('heatmap'); onClose(); }
     },
     {
       id: 'nav-smartcity',

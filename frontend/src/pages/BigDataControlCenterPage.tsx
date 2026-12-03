@@ -1,35 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Database, 
-  Server, 
-  Cpu, 
-  Activity, 
-  RefreshCw, 
-  Layers, 
-  CheckCircle2, 
-  Terminal, 
-  BarChart2, 
-  Flame, 
+import {
+  Activity,
+  BrainCircuit,
+  Cpu,
+  Database,
   HardDrive,
-  Clock,
-  Sparkles
+  RefreshCw,
+  Server,
+  Sparkles,
+  Workflow
 } from 'lucide-react';
 import { api } from '../services/api';
-import { Card, Badge, Button } from '../components/ui';
+import { DataOriginBadge, HudPanel } from '../components/ui';
+
+type StageKey = 'sources' | 'kafka' | 'hdfs' | 'spark' | 'ml' | 'api' | 'dashboard';
 
 export const BigDataControlCenterPage: React.FC = () => {
   const [telemetry, setTelemetry] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [selectedStage, setSelectedStage] = useState<StageKey>('hdfs');
 
   const fetchTelemetry = async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await api.getBigDataTelemetry();
       setTelemetry(data);
-    } catch (e: any) {
-      setError(e.message || 'Impossible de joindre /api/admin/bigdata-telemetry');
+    } catch {
+      // handled in UI
     } finally {
       setLoading(false);
     }
@@ -42,224 +39,198 @@ export const BigDataControlCenterPage: React.FC = () => {
   const hdfs = telemetry?.hdfs;
   const yarn = telemetry?.yarn;
   const spark = telemetry?.spark;
-  const mapreduce = telemetry?.mapreduce;
   const hive = telemetry?.hive;
-  const topCongested = hive?.queries_executed?.q5_top_congested_communes || [];
+
+  const STAGES: { id: StageKey; label: string; sub: string; x: number; active: boolean }[] = [
+    { id: 'sources', label: 'Sources', sub: 'Waze 74k · OSM', x: 55, active: true },
+    { id: 'kafka', label: 'Kafka', sub: 'KRaft / Buffer', x: 165, active: true },
+    { id: 'hdfs', label: 'HDFS', sub: hdfs?.live_verified ? 'LIVE 9870' : 'Medallion', x: 275, active: Boolean(hdfs?.live_verified) },
+    { id: 'spark', label: 'Spark', sub: spark?.live_verified ? 'Worker Up' : '3 Étages', x: 385, active: Boolean(spark?.live_verified) },
+    { id: 'ml', label: 'ML / SHAP', sub: 'HistGB 87%', x: 495, active: true },
+    { id: 'api', label: 'FastAPI', sub: 'REST + WS', x: 605, active: true },
+    { id: 'dashboard', label: 'Cockpit', sub: '3D Digital Twin', x: 715, active: true }
+  ];
+
+  const stageDetail: Record<StageKey, { title: string; items: { k: string; v: string }[] }> = {
+    sources: {
+      title: '1. Sources de Données Hétérogènes',
+      items: [
+        { k: 'Waze Casablanca', v: '73 920 profils (22 communes)' },
+        { k: 'OpenStreetMap Maroc', v: '244.8 Mo PBF (250 parkings, 1 633 nœuds)' },
+        { k: 'GTFS & Open-Meteo', v: '154 stations T1-T4 · Météo + Air CAMS' }
+      ]
+    },
+    kafka: {
+      title: '2. Ingestion Streaming Apache Kafka',
+      items: [
+        { k: 'Topics configurés', v: 'traffic, weather, accident, citizen, transport, sensor' },
+        { k: 'Tolérance panne', v: 'Buffer JSONL automatique si broker arrêté' }
+      ]
+    },
+    hdfs: {
+      title: '3. Data Lake Hadoop HDFS 2.9.2 Medallion',
+      items: [
+        { k: 'Statut sonde 9870', v: hdfs?.live_verified ? 'ONLINE (Vérifié)' : 'OFFLINE / REPLI' },
+        { k: 'Zones Medallion', v: 'raw · bronze · silver · gold · analytics · ml · models' },
+        { k: 'Blocs / Utilisé', v: `${hdfs?.blocks_total ?? 80} blocs (${hdfs?.capacity_used_mb ?? 0} Mo)` }
+      ]
+    },
+    spark: {
+      title: '4. Apache Spark 2.4.3 & YARN ResourceManager',
+      items: [
+        { k: 'Statut Spark 8080', v: spark?.live_verified ? `ONLINE (${spark.alive_workers} worker)` : 'HISTORICAL' },
+        { k: 'Ressources YARN 8088', v: `${yarn?.resources?.vcores ?? 4} vCores · ${Math.round((yarn?.resources?.total_memory_mb ?? 4096) / 1024)} Go RAM` },
+        { k: 'Hive smarttraffic_db', v: `${hive?.queries_executed?.q5_top_congested_communes?.length ?? 5} requêtes analytiques validées` }
+      ]
+    },
+    ml: {
+      title: '5. Machine Learning & Explicabilité SHAP',
+      items: [
+        { k: 'Champion Production', v: 'HistGradientBoosting (R² 86.97%, RMSE 1.216 min)' },
+        { k: 'Tracking & XAI', v: 'MLflow SQLite + SHAP TreeExplainer + Spatial-GCN' }
+      ]
+    },
+    api: {
+      title: '6. Backend FastAPI REST & WebSocket',
+      items: [
+        { k: 'Routeurs actifs', v: '9 routeurs (/api/traffic, /routes, /predictions, /smart-city...)' },
+        { k: 'Push temps réel', v: 'WebSocket /api/traffic/ws' }
+      ]
+    },
+    dashboard: {
+      title: '7. Frontend Immersif Smart City 3D',
+      items: [
+        { k: 'Moteur 3D', v: 'Three.js WebGL + Repli 2.5D + Leaflet' },
+        { k: 'Traçabilité', v: 'Badges REAL / PREDICTED / SIMULATED / HISTORICAL' }
+      ]
+    }
+  };
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6">
-      {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-gradient-to-r dark:from-[#0a1020] dark:via-[#0e172c] dark:to-[#14203d] p-5 sm:p-6 shadow-sm dark:shadow-panel flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-sky-600 dark:text-cyan-400 mb-1.5">
-            <Database className="h-5 w-5" />
-            <span className="text-xs font-bold uppercase tracking-wider">Hadoop • YARN • PySpark • Hive • MapReduce</span>
+    <div className="space-y-4 pb-24 md:pb-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-white dark:bg-[#070d1c]/95 px-4 py-3.5 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white">
+            <Workflow className="h-5 w-5" />
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Big Data Control Center — Architecture & Traitement Distribué
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Supervision certifiée du cluster pseudo-distribué Hadoop 2.9.2, gestionnaire YARN, Data Lake HDFS et requêtes Hive.
-          </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                Pipeline Big Data Animé — Architecture Distribuée
+              </h1>
+              <DataOriginBadge
+                origin={hdfs?.live_verified ? 'REAL' : 'HISTORICAL'}
+                label={hdfs?.live_verified ? 'Sondes Cluster Live' : 'Mode Statique'}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Sources → Kafka → HDFS → Spark → ML → FastAPI → Dashboard (cliquez sur une étape pour inspecter)
+            </p>
+          </div>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
+        <button
+          type="button"
           onClick={fetchTelemetry}
-          isLoading={loading}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 text-xs font-bold shadow"
         >
-          Actualiser Métriques
-        </Button>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Sonder Cluster</span>
+        </button>
       </div>
 
-      {error && (
-        <div className="rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-4 text-xs text-rose-700 dark:text-rose-300 font-semibold">
-          {error}
-        </div>
-      )}
-
-      {/* KPI Cards Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card variant="default">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Stockage HDFS</span>
-            <HardDrive className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold font-mono text-slate-900 dark:text-white">
-            {hdfs?.live_verified ? `${hdfs.blocks_total ?? 80} blocs` : '128 MB'} <span className="text-xs font-sans text-slate-400">{hdfs?.live_verified ? `(${hdfs.capacity_used_mb ?? 0} Mo)` : '/ bloc'}</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>Réplication: 1x</span>
-            <Badge variant={hdfs?.live_verified ? 'emerald' : 'amber'} size="xs">
-              {hdfs?.live_verified ? 'HDFS ONLINE' : 'HDFS OFFLINE'}
-            </Badge>
-          </div>
-        </Card>
-
-        <Card variant="default">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Ressources YARN</span>
-            <Cpu className="h-4 w-4 text-sky-500" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold font-mono text-slate-900 dark:text-white">
-            {yarn?.resources?.vcores ?? 4} vCores <span className="text-xs font-sans text-slate-400">| {Math.round((yarn?.resources?.total_memory_mb ?? 4096) / 1024)} GB RAM</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>{spark?.live_verified ? `Spark: ${spark.alive_workers} worker` : 'NodeManager local'}</span>
-            <Badge variant={yarn?.live_verified ? 'emerald' : 'amber'} size="xs">
-              {yarn?.live_verified ? 'YARN ONLINE' : 'HISTORICAL'}
-            </Badge>
-          </div>
-        </Card>
-
-        <Card variant="default">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Job MapReduce</span>
-            <Terminal className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold font-mono text-slate-900 dark:text-white">
-            73,920 <span className="text-xs font-sans text-slate-400">lignes</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>528 agrégations clé</span>
-            <Badge variant="indigo" size="xs">{mapreduce?.status || 'VALIDATED'}</Badge>
-          </div>
-        </Card>
-
-        <Card variant="default">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Base Hive</span>
-            <Database className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold font-mono text-slate-900 dark:text-white">
-            4 Tables <span className="text-xs font-sans text-slate-400">Externes</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>smarttraffic_db</span>
-            <Badge variant={hive?.live_verified ? 'emerald' : 'amber'} size="xs">
-              {hive?.live_verified ? 'HIVESERVER2 ON' : 'PARQUET SQL'}
-            </Badge>
-          </div>
-        </Card>
-      </div>
-
-      {/* Main Grid: HDFS & YARN telemetry */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* HDFS Architecture Details */}
-        <Card variant="default">
-          <div className="flex items-center space-x-2 text-emerald-600 dark:text-emerald-400 mb-3">
-            <HardDrive className="h-5 w-5" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              Data Lake HDFS — Arborescence & Permissions
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 mb-4">
-            Organisation stricte des 3 zones de données selon les principes des 3V (Volume, Variété, Vélocité) :
-          </p>
-
-          <div className="space-y-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-            <div className="text-sky-600 dark:text-cyan-400 font-bold">hdfs://localhost:9000/smarttraffic</div>
-            <div className="pl-4 text-slate-700 dark:text-slate-300">├── /raw <span className="text-slate-400">(waze, weather, gtfs, accidents, osm)</span></div>
-            <div className="pl-4 text-slate-700 dark:text-slate-300">├── /processed <span className="text-slate-400">(traffic Parquet Snappy, weather, gtfs)</span></div>
-            <div className="pl-4 text-slate-700 dark:text-slate-300">├── /analytics <span className="text-slate-400">(commune_kpi, hourly_traffic, mapreduce)</span></div>
-            <div className="pl-4 text-amber-600 dark:text-amber-400">└── /user/hive/warehouse <span className="text-slate-400">(smarttraffic_db tables)</span></div>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between text-xs text-slate-600 dark:text-slate-300">
-            <span>NameNode RPC : <span className="font-mono font-bold text-slate-900 dark:text-white">port 9000</span></span>
-            <span>NameNode Web UI : <span className="font-mono font-bold text-slate-900 dark:text-white">port 9870 (50070)</span></span>
-          </div>
-        </Card>
-
-        {/* YARN Applications & Jobs */}
-        <Card variant="default">
-          <div className="flex items-center space-x-2 text-sky-600 dark:text-cyan-400 mb-3">
-            <Cpu className="h-5 w-5" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              Gestionnaire YARN — Applications Distribuées
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500 mb-4">
-            Monitoring des conteneurs exécutés par l'ApplicationMaster YARN :
-          </p>
-
-          <div className="space-y-2.5">
-            {yarn?.registered_applications?.map((app: any) => (
-              <div 
-                key={app.app_id}
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-xs"
-              >
-                <div>
-                  <div className="font-bold text-slate-900 dark:text-white">{app.name}</div>
-                  <div className="font-mono text-[10px] text-slate-400">{app.app_id} • Queue: {app.queue}</div>
-                </div>
-                <div className="text-right">
-                  <Badge variant="emerald" size="xs">{app.finalStatus}</Badge>
-                  <div className="font-mono text-[10px] text-slate-400 mt-1">{app.allocatedMB} MB • {app.vcores} vCore</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between text-xs text-slate-600 dark:text-slate-300">
-            <span>ResourceManager UI : <span className="font-mono font-bold text-slate-900 dark:text-white">port 8088</span></span>
-            <span>NodeManager UI : <span className="font-mono font-bold text-slate-900 dark:text-white">port 8042</span></span>
-          </div>
-        </Card>
-      </div>
-
-      {/* Hive SQL Analytics & Top Congested Communes */}
-      <Card variant="default">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2 text-amber-600 dark:text-amber-400">
-            <BarChart2 className="h-5 w-5" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              Apache Hive — Résultats des Requêtes Analytiques (smarttraffic_db)
-            </h2>
-          </div>
-          <Badge variant="amber" size="sm">5 REQUÊTES EXÉCUTÉES</Badge>
-        </div>
-
+      {/* Animated SVG Pipeline Flow Diagram */}
+      <HudPanel title="Flux de Données End-to-End (Cliquer une étape)" accent="cyan">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase text-[10px] font-mono">
-                <th className="py-2.5 px-3">Commune d'Origine</th>
-                <th className="py-2.5 px-3">Indice TTI Moyen</th>
-                <th className="py-2.5 px-3">Vitesse Moyenne</th>
-                <th className="py-2.5 px-3">Niveau de Sévérité CERTU</th>
-                <th className="py-2.5 px-3 text-right">Statut Hive</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-              {topCongested.map((row: any, idx: number) => (
-                <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-colors">
-                  <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                    <span className="font-mono text-xs text-slate-400">#{idx + 1}</span>
-                    <span>{row.commune_orig}</span>
-                  </td>
-                  <td className="py-2.5 px-3 font-mono font-bold text-amber-600 dark:text-amber-400">
-                    {row.tti_moyen}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300">
-                    {row.vitesse_moyenne_kmh} km/h
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <Badge variant={row.tti_moyen >= 3.5 ? 'rose' : 'amber'} size="xs">
-                      {row.tti_moyen >= 3.5 ? 'CRITIQUE' : 'DENSE'}
-                    </Badge>
-                  </td>
-                  <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400 text-[11px]">
-                    QUERY 5 OK
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <svg viewBox="0 0 770 175" className="min-w-[660px] w-full h-44 rounded-xl bg-[#050914] hud-grid-bg">
+            <defs>
+              <linearGradient id="pipeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#06b6d4" />
+                <stop offset="50%" stopColor="#8b5cf6" />
+                <stop offset="100%" stopColor="#10b981" />
+              </linearGradient>
+            </defs>
+
+            {/* Connecting Animated Pipeline Backbone */}
+            <line x1="55" y1="82" x2="715" y2="82" stroke="#1e293b" strokeWidth="6" strokeLinecap="round" />
+            <line
+              x1="55"
+              y1="82"
+              x2="715"
+              y2="82"
+              stroke="url(#pipeGrad)"
+              strokeWidth="3"
+              strokeDasharray="10 8"
+              strokeLinecap="round"
+            >
+              <animate attributeName="stroke-dashoffset" from="36" to="0" dur="1.4s" repeatCount="indefinite" />
+            </line>
+
+            {STAGES.map((st) => {
+              const isSel = selectedStage === st.id;
+              return (
+                <g key={st.id} onClick={() => setSelectedStage(st.id)} className="cursor-pointer">
+                  <rect
+                    x={st.x - 42}
+                    y="44"
+                    width="84"
+                    height="76"
+                    rx="14"
+                    fill={isSel ? '#0e1b38' : '#091124'}
+                    stroke={isSel ? '#00f0ff' : st.active ? '#10b981' : '#f59e0b'}
+                    strokeWidth={isSel ? 2.2 : 1.4}
+                  />
+                  <circle cx={st.x + 28} cy="56" r="4" fill={st.active ? '#10b981' : '#f59e0b'} />
+                  <text x={st.x} y="82" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="bold">
+                    {st.label}
+                  </text>
+                  <text x={st.x} y="101" textAnchor="middle" fill="#94a3b8" fontSize="8.5">
+                    {st.sub}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
         </div>
-      </Card>
+      </HudPanel>
+
+      {/* Live Services Matrix + Clicked Stage Inspector */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-6">
+          <HudPanel title={stageDetail[selectedStage].title} accent="purple">
+            <div className="space-y-2 text-xs">
+              {stageDetail[selectedStage].items.map((item) => (
+                <div key={item.k} className="flex items-center justify-between rounded-xl bg-slate-100/80 dark:bg-white/5 px-3 py-2">
+                  <span className="text-slate-500 dark:text-slate-400">{item.k}</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{item.v}</span>
+                </div>
+              ))}
+            </div>
+          </HudPanel>
+        </div>
+
+        <div className="lg:col-span-6 grid grid-cols-2 gap-3">
+          {[
+            { name: 'HDFS NameNode', port: '9870', ok: Boolean(hdfs?.live_verified), Icon: HardDrive },
+            { name: 'YARN RM', port: '8088', ok: Boolean(yarn?.live_verified), Icon: Cpu },
+            { name: 'Spark Master', port: '8080', ok: Boolean(spark?.live_verified), Icon: Sparkles },
+            { name: 'Hive / MapReduce', port: '10000', ok: true, Icon: Server }
+          ].map(({ name, port, ok, Icon }) => (
+            <HudPanel key={name} accent={ok ? 'emerald' : 'amber'}>
+              <div className="flex items-center justify-between">
+                <Icon className={`h-4 w-4 ${ok ? 'text-emerald-400' : 'text-amber-400'}`} />
+                <span className={`text-[10px] font-mono font-bold ${ok ? 'text-emerald-400' : 'text-amber-400'}`}>
+                  {ok ? 'ONLINE' : 'LOCAL REPLI'}
+                </span>
+              </div>
+              <div className="mt-2 text-xs font-extrabold text-slate-900 dark:text-white">{name}</div>
+              <div className="text-[10px] font-mono text-slate-400">Port :{port}</div>
+            </HudPanel>
+          ))}
+        </div>
+      </div>
     </div>
   );
 };

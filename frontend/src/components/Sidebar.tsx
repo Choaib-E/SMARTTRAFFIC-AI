@@ -14,7 +14,9 @@ import {
   Search,
   Sparkles,
   Building2,
-  Layers
+  Layers,
+  Box,
+  Flame
 } from 'lucide-react';
 import { Tooltip } from './ui/Tooltip';
 
@@ -34,14 +36,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCommandPalette
 }) => {
   const navItems = [
-    { id: 'dashboard', label: 'Vue Contrôle', icon: Activity, badge: 'LIVE', badgeColor: 'emerald' },
-    { id: 'map', label: 'Carte Trafic', icon: Map, badge: null, badgeColor: null },
-    { id: 'predictions', label: 'Studio IA', icon: BrainCircuit, badge: 'R² 87%', badgeColor: 'sky' },
+    { id: 'dashboard', label: 'Vue Contrôle 3D', icon: Activity, badge: 'LIVE', badgeColor: 'emerald' },
+    { id: 'digitaltwin', label: 'Jumeau 3D', icon: Box, badge: '3D', badgeColor: 'sky' },
+    { id: 'simulator', label: 'Simulateur', icon: Sliders, badge: 'SIM', badgeColor: 'amber' },
+    { id: 'heatmap', label: 'Heatmap 24h', icon: Flame, badge: '7×24', badgeColor: 'rose' },
+    { id: 'predictions', label: 'IA & SHAP', icon: BrainCircuit, badge: 'R² 87%', badgeColor: 'sky' },
     { id: 'routes', label: 'Itinéraires', icon: Navigation, badge: null, badgeColor: null },
-    { id: 'analytics', label: 'Analytique & HDFS', icon: BarChart3, badge: '74k', badgeColor: 'slate' },
-    { id: 'smartcity', label: 'Smart City Hub', icon: Building2, badge: 'NEW', badgeColor: 'emerald' },
+    { id: 'smartcity', label: 'Smart City Hub', icon: Building2, badge: 'OSM', badgeColor: 'emerald' },
+    { id: 'analytics', label: 'Data Viz Lab', icon: BarChart3, badge: 'LAB', badgeColor: 'slate' },
     { id: 'mlops', label: 'Data & MLOps', icon: Layers, badge: 'SHAP', badgeColor: 'indigo' },
-    { id: 'bigdata', label: 'Cluster Big Data', icon: Database, badge: 'HADOOP', badgeColor: 'indigo' },
+    { id: 'bigdata', label: 'Big Data Flow', icon: Database, badge: 'HADOOP', badgeColor: 'indigo' },
+    { id: 'map', label: 'Carte Monde', icon: Map, badge: null, badgeColor: null },
     { id: 'admin', label: 'Supervision', icon: ShieldAlert, badge: null, badgeColor: null },
   ];
 
