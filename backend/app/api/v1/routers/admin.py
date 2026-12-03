@@ -1,6 +1,7 @@
 import asyncio
 import shutil
 import socket
+import time
 import joblib
 import json
 import httpx
@@ -11,33 +12,37 @@ from backend.app.core.config import settings
 from backend.app.database.mongodb import get_database
 from backend.app.services.tomtom_client import get_tomtom_client
 from backend.app.services.routing_service import get_routing_service
+from bigdata.kafka.kafka_streaming import get_kafka_pipeline
 
 router = APIRouter(prefix="/admin", tags=["Administration & Monitoring Système"])
 
-async def _probe_http_json(urls: list[str], timeout: float = 1.2) -> dict | None:
+async def _probe_http_json_timed(urls: list[str], timeout: float = 1.2) -> tuple[dict | None, float | None]:
     async with httpx.AsyncClient(timeout=timeout) as client:
         for url in urls:
+            t0 = time.perf_counter()
             try:
                 resp = await client.get(url)
                 if resp.status_code == 200:
-                    return resp.json()
+                    return resp.json(), round((time.perf_counter() - t0) * 1000, 1)
             except Exception:
                 continue
-    return None
+    return None, None
 
-async def _probe_tcp(targets: list[tuple[str, int]], timeout: float = 1.0) -> bool:
+async def _probe_tcp_timed(targets: list[tuple[str, int]], timeout: float = 1.0) -> tuple[bool, float | None]:
     for host, port in targets:
+        t0 = time.perf_counter()
         try:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
+            ms = round((time.perf_counter() - t0) * 1000, 1)
             writer.close()
             try:
                 await writer.wait_closed()
             except Exception:
                 pass
-            return True
+            return True, ms
         except Exception:
             continue
-    return False
+    return False, None
 
 METRICS_JSON = Path("machine_learning/models/metrics.json")
 MODEL_JOBLIB = Path("machine_learning/models/traffic_model.joblib")
@@ -92,20 +97,20 @@ async def get_system_status(db = Depends(get_database)):
     routing = get_routing_service()
 
     # 4. Sonde réelle des services Big Data (HDFS, YARN, Spark, HiveServer2)
-    hdfs_jmx, yarn_live, spark_live, hive_online = await asyncio.gather(
-        _probe_http_json([
+    (hdfs_jmx, _), (yarn_live, _), (spark_live, _), (hive_online, _) = await asyncio.gather(
+        _probe_http_json_timed([
             "http://127.0.0.1:9870/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
             "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"
         ]),
-        _probe_http_json([
+        _probe_http_json_timed([
             "http://127.0.0.1:8088/ws/v1/cluster/metrics",
             "http://resourcemanager:8088/ws/v1/cluster/metrics"
         ]),
-        _probe_http_json([
+        _probe_http_json_timed([
             "http://127.0.0.1:8080/json/",
             "http://spark-master:8080/json/"
         ]),
-        _probe_tcp([("127.0.0.1", 10000), ("hiveserver2", 10000)])
+        _probe_tcp_timed([("127.0.0.1", 10000), ("hiveserver2", 10000)])
     )
     hdfs_online = hdfs_jmx is not None
     yarn_online = yarn_live is not None
@@ -185,22 +190,24 @@ async def get_system_status(db = Depends(get_database)):
 async def get_bigdata_telemetry():
     """
     Télémétrie complète et vérifiée en direct de l'écosystème Big Data :
-    HDFS, YARN, Spark, MapReduce et requêtes Hive.
+    HDFS, YARN, Spark, MapReduce, Hive et Kafka (avec temps de réponse et zones Medallion).
     """
-    hdfs_jmx, yarn_live, spark_live, hive_online = await asyncio.gather(
-        _probe_http_json([
+    checked_at = datetime.now(timezone.utc).isoformat()
+    (hdfs_jmx, hdfs_ms), (yarn_live, yarn_ms), (spark_live, spark_ms), (hive_online, hive_ms), (kafka_online, kafka_ms) = await asyncio.gather(
+        _probe_http_json_timed([
             "http://127.0.0.1:9870/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
             "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"
         ]),
-        _probe_http_json([
+        _probe_http_json_timed([
             "http://127.0.0.1:8088/ws/v1/cluster/metrics",
             "http://resourcemanager:8088/ws/v1/cluster/metrics"
         ]),
-        _probe_http_json([
+        _probe_http_json_timed([
             "http://127.0.0.1:8080/json/",
             "http://spark-master:8080/json/"
         ]),
-        _probe_tcp([("127.0.0.1", 10000), ("hiveserver2", 10000)])
+        _probe_tcp_timed([("127.0.0.1", 10000), ("hiveserver2", 10000)]),
+        _probe_tcp_timed([("127.0.0.1", 9092), ("kafka", 9092)], timeout=0.6)
     )
 
     hdfs_manifest = {}
@@ -219,6 +226,9 @@ async def get_bigdata_telemetry():
         cm = yarn_live["clusterMetrics"]
         yarn_status["live_verified"] = True
         yarn_status["live_status"] = "ONLINE"
+        yarn_status["latency_ms"] = yarn_ms
+        yarn_status["port"] = 8088
+        yarn_status["checked_at"] = checked_at
         yarn_status["resources"] = {
             "total_memory_mb": cm.get("totalMB", 4096),
             "available_memory_mb": cm.get("availableMB", 4096),
@@ -231,17 +241,35 @@ async def get_bigdata_telemetry():
         }
     else:
         yarn_status["live_verified"] = False
-        yarn_status["live_status"] = "OFFLINE_HISTORICAL"
+        yarn_status["live_status"] = "OFFLINE"
+        yarn_status["latency_ms"] = yarn_ms
+        yarn_status["port"] = 8088
+        yarn_status["checked_at"] = checked_at
 
     hdfs_bean = (hdfs_jmx or {}).get("beans", [{}])[0] if hdfs_jmx else {}
     hdfs_online = bool(hdfs_jmx)
     spark_online = bool(spark_live)
+
+    cap_total_bytes = float(hdfs_bean.get("CapacityTotal", 0) or 0)
+    cap_used_bytes = float(hdfs_bean.get("CapacityUsed", 0) or 0)
+    cap_rem_bytes = float(hdfs_bean.get("CapacityRemaining", 0) or 0)
+    cap_total_gb = round(cap_total_bytes / (1024 ** 3), 2) if cap_total_bytes > 0 else None
+    cap_used_mb = round(cap_used_bytes / (1024 ** 2), 1) if hdfs_online else None
+    cap_rem_gb = round(cap_rem_bytes / (1024 ** 3), 2) if cap_rem_bytes > 0 else None
+    cap_used_pct = round((cap_used_bytes / cap_total_bytes) * 100, 3) if cap_total_bytes > 0 else None
 
     hive_results = {}
     hive_path = Path("dataset/processed/hive_queries_results.json")
     if hive_path.exists():
         with open(hive_path, "r", encoding="utf-8") as f:
             hive_results = json.load(f)
+
+    kafka_info = get_kafka_pipeline().get_status()
+    kafka_info["status"] = "ONLINE" if (kafka_online or kafka_info.get("broker_status") == "ONLINE") else "BUFFER_REPLI"
+    kafka_info["live_verified"] = bool(kafka_online or kafka_info.get("broker_status") == "ONLINE")
+    kafka_info["port"] = 9092
+    kafka_info["latency_ms"] = kafka_ms
+    kafka_info["checked_at"] = checked_at
 
     mapreduce_summary = {
         "status": "VALIDATED",
@@ -252,17 +280,34 @@ async def get_bigdata_telemetry():
     }
 
     return {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": checked_at,
         "cluster_name": "smarttraffic-hadoop-spark",
         "hdfs": {
             "status": "ONLINE" if hdfs_online else "OFFLINE",
             "live_verified": hdfs_online,
+            "port": 9870,
+            "latency_ms": hdfs_ms,
+            "checked_at": checked_at,
+            "fs_state": hdfs_bean.get("FSState") or ("Operational" if hdfs_online else "OFFLINE"),
+            "live_datanodes": hdfs_bean.get("NumLiveDataNodes", 1 if hdfs_online else 0),
             "blocks_total": hdfs_bean.get("BlocksTotal"),
-            "capacity_used_mb": round(hdfs_bean.get("CapacityUsed", 0) / (1024 * 1024), 1) if hdfs_online else None,
+            "files_total": hdfs_bean.get("FilesTotal"),
+            "capacity_used_mb": cap_used_mb,
+            "capacity_total_gb": cap_total_gb,
+            "capacity_remaining_gb": cap_rem_gb,
+            "capacity_used_pct": cap_used_pct,
             "namenode_rpc": "hdfs://localhost:9000",
             "web_ui": "http://localhost:9870",
             "replication_factor": 1,
             "block_size_mb": 128,
+            "medallion_zones": [
+                {"zone": "RAW", "path": "/smarttraffic/raw", "role": "Sources brutes (Waze Excel, NARSA, Météo, OSM, GTFS)"},
+                {"zone": "BRONZE", "path": "/smarttraffic/bronze", "role": "Ingestion normalisée & contrôle schéma"},
+                {"zone": "SILVER", "path": "/smarttraffic/silver", "role": "Nettoyage Spark Parquet Snappy & géolocalisation"},
+                {"zone": "GOLD", "path": "/smarttraffic/gold", "role": "Agrégations communes 7j×24h & TTI"},
+                {"zone": "ANALYTICS", "path": "/smarttraffic/analytics", "role": "Tableaux Hive, KPI territoriaux & exports"},
+                {"zone": "ML", "path": "/smarttraffic/ml", "role": "Features cycliques, SHAP & artefacts HistGB"}
+            ],
             "manifest": hdfs_manifest
         },
         "yarn": yarn_status,
@@ -270,6 +315,9 @@ async def get_bigdata_telemetry():
         "spark": {
             "status": "ONLINE" if spark_online else "OFFLINE",
             "live_verified": spark_online,
+            "port": 8080,
+            "latency_ms": spark_ms,
+            "checked_at": checked_at,
             "alive_workers": spark_live.get("aliveworkers", 0) if spark_live else 0,
             "total_cores": spark_live.get("cores", 0) if spark_live else 0,
             "engine": "Apache Spark 2.4.3 / PySpark",
@@ -284,6 +332,9 @@ async def get_bigdata_telemetry():
         "hive": {
             "status": "ONLINE" if hive_online else "OFFLINE",
             "live_verified": hive_online,
+            "port": 10000,
+            "latency_ms": hive_ms,
+            "checked_at": checked_at,
             "thrift_port": 10000,
             "database": "smarttraffic_db",
             "tables": [
@@ -293,6 +344,7 @@ async def get_bigdata_telemetry():
                 "traffic_analytics_hourly"
             ],
             "queries_executed": hive_results
-        }
+        },
+        "kafka": kafka_info
     }
 

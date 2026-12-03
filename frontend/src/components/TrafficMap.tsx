@@ -10,6 +10,14 @@ import {
   GLOBAL_GEO_CONFIG,
   syncLeafletHybridOverlays
 } from '../config/mapConfig';
+import {
+  computeSimulatedTransitVehicles,
+  DEFAULT_INFRA_LAYERS,
+  getLineDirections,
+  type MapInfraLayersState,
+  type TransitLineKey
+} from '../config/transportLayers';
+import { MapLayerManager } from './MapLayerManager';
 import { 
   Layers, 
   Maximize2, 
@@ -97,6 +105,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     flowGroup: L.LayerGroup;
     incidentGroup: L.LayerGroup;
     transitGroup: L.LayerGroup;
+    transitVehiclesGroup: L.LayerGroup;
     railGroup: L.LayerGroup;
     userLocationGroup: L.LayerGroup;
     routeGroup: L.LayerGroup;
@@ -118,6 +127,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
   const [internalSelected, setInternalSelected] = useState<TrafficSegment | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControlPanel, setShowControlPanel] = useState(false);
+  const [infraLayers, setInfraLayers] = useState<MapInfraLayersState>(DEFAULT_INFRA_LAYERS);
 
   // État dynamique du viewport (Casablanca vs Exploration Mondiale)
   const [isInCasablancaView, setIsInCasablancaView] = useState(true);
@@ -227,6 +237,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     const flowGroup = L.layerGroup().addTo(map);
     const railGroup = L.layerGroup().addTo(map);
     const transitGroup = L.layerGroup().addTo(map);
+    const transitVehiclesGroup = L.layerGroup().addTo(map);
     const incidentGroup = L.layerGroup().addTo(map);
     const routeGroup = L.layerGroup().addTo(map);
     const userLocationGroup = L.layerGroup().addTo(map);
@@ -240,6 +251,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
       flowGroup,
       incidentGroup,
       transitGroup,
+      transitVehiclesGroup,
       railGroup,
       userLocationGroup,
       routeGroup,
@@ -302,29 +314,41 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     });
   }, [activeProviderId]);
 
-  // Couche Autoroutes & Voies Express OSM (PBF)
+  // Couche Hiérarchie Routière OSM (Autoroutes, Voies rapides, Principales, Secondaires)
   useEffect(() => {
     if (!layersRef.current || !transit) return;
     const { motorwayGroup } = layersRef.current;
     motorwayGroup.clearLayers();
-    if (!showMotorways || !transit.motorways) return;
+    if (!showMotorways) return;
 
-    transit.motorways.forEach((mw) => {
-      if (mw.coordinates && mw.coordinates.length >= 2) {
-        const line = L.polyline(mw.coordinates, {
-          color: '#f97316',
-          weight: mapZoom >= 13 ? 3.5 : 2,
-          opacity: Math.max(0.25, layerOpacity * 0.45),
-          lineCap: 'round',
-          lineJoin: 'round'
-        });
-        if (mw.name) {
-          line.bindTooltip(`Autoroute / Voie Express : <strong>${mw.name}</strong>`, { sticky: true });
+    const addRoadCat = (
+      ways: TransitNetwork['motorways'],
+      enabled: boolean,
+      color: string,
+      weight: number,
+      catLabel: string
+    ) => {
+      if (!enabled || !ways) return;
+      ways.forEach((mw) => {
+        if (mw.coordinates && mw.coordinates.length >= 2) {
+          const line = L.polyline(mw.coordinates, {
+            color,
+            weight: mapZoom >= 13 ? weight + 0.8 : weight,
+            opacity: Math.max(0.4, layerOpacity * 0.78),
+            lineCap: 'round',
+            lineJoin: 'round'
+          });
+          line.bindTooltip(`${catLabel} OSM : <strong>${mw.name || catLabel}</strong>`, { sticky: true });
+          motorwayGroup.addLayer(line);
         }
-        motorwayGroup.addLayer(line);
-      }
-    });
-  }, [transit, showMotorways, mapZoom, layerOpacity]);
+      });
+    };
+
+    addRoadCat(transit.motorways, infraLayers.roads.motorways, '#ef4444', 4.2, 'Autoroute');
+    addRoadCat(transit.trunk_roads, infraLayers.roads.trunk, '#f97316', 3.0, 'Voie rapide');
+    addRoadCat(transit.primary_roads, infraLayers.roads.primary, '#eab308', 2.0, 'Route principale');
+    addRoadCat(transit.secondary_roads, infraLayers.roads.secondary, '#38bdf8', 1.4, 'Route secondaire');
+  }, [transit, showMotorways, mapZoom, layerOpacity, infraLayers]);
 
   // Couche Réseau Artériel Base
   useEffect(() => {
@@ -472,7 +496,7 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     });
   }, [transit, showRail, layerOpacity]);
 
-  // Couche Casatramway & Casabusway (GTFS Officiel : tracés complets & 154 stations)
+  // Couche Casatramway & Casabusway (GTFS Officiel : 6 lignes Aller/Retour & 154 stations)
   useEffect(() => {
     if (!layersRef.current || !transit) return;
     const { transitGroup } = layersRef.current;
@@ -480,50 +504,102 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
     if (!showStations) return;
 
     transit.lines?.forEach((line) => {
+      const key = (line.route_id || line.route_short_name) as TransitLineKey;
+      if (!infraLayers.lines[key]) return;
       const color = line.route_color ? (line.route_color.startsWith('#') ? line.route_color : `#${line.route_color}`) : '#0284c7';
-      const paths = (line.polylines_all_directions && line.polylines_all_directions.length > 0)
-        ? line.polylines_all_directions
-        : (line.polyline && line.polyline.length > 1 ? [line.polyline] : []);
-
+      const dirs = getLineDirections(line);
       const headwayTxt = line.headway_info
         ? `<div style="font-size:10px; color:#475569;">Fréquence GTFS planifiée : ${line.headway_info.min_headway_min}–${line.headway_info.max_headway_min} min</div>`
         : '';
 
-      paths.forEach((coords) => {
-        if (coords.length > 1) {
-          const linePoly = L.polyline(coords, {
-            color: color,
-            weight: line.mode_type === 'busway' ? 3.5 : 4,
-            opacity: layerOpacity * 0.9,
-            dashArray: line.mode_type === 'busway' || line.route_id.startsWith('BW') ? '6, 6' : undefined,
+      dirs.forEach((dir) => {
+        if (dir.coords && dir.coords.length > 1) {
+          const isReturn = dir.directionId === 1;
+          const linePoly = L.polyline(dir.coords, {
+            color,
+            weight: line.mode_type === 'busway' ? 3.5 : 4.2,
+            opacity: layerOpacity * 0.92,
+            dashArray: isReturn ? '6, 5' : line.mode_type === 'busway' || key.startsWith('BW') ? '10, 4' : undefined,
             lineCap: 'round',
             lineJoin: 'round'
           });
-          linePoly.bindTooltip(`
+          linePoly.bindPopup(`
             <div style="font-size: 11px; color: #0f172a;">
-              <div><strong>${line.mode_type === 'busway' ? 'Casabusway' : 'Casatramway'} ${line.route_short_name}</strong> : ${line.route_long_name}</div>
+              <div><strong style="color:${color};">${line.mode_type === 'busway' ? 'Casabusway' : 'Casatramway'} ${line.route_short_name}</strong> : ${line.route_long_name}</div>
+              <div>Sens : <strong>${dir.label}</strong> (${dir.headsign})</div>
               ${headwayTxt}
             </div>
-          `, { sticky: true });
+          `);
           transitGroup.addLayer(linePoly);
         }
       });
     });
 
-    if (mapZoom >= 12) {
+    if (infraLayers.stations && mapZoom >= 11) {
       transit.stations.forEach((st) => {
         const stationIcon = L.divIcon({
-          html: `<div style="width: 8px; height: 8px; background: #0284c7; border: 1.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 6px rgba(2,132,199,0.7);"></div>`,
+          html: `<div style="width: 9px; height: 9px; background: #0284c7; border: 1.5px solid #ffffff; border-radius: 50%; box-shadow: 0 0 6px rgba(2,132,199,0.7);"></div>`,
           className: 'custom-station-pin',
-          iconSize: [8, 8],
-          iconAnchor: [4, 4]
+          iconSize: [9, 9],
+          iconAnchor: [4.5, 4.5]
         });
+        const linesStr = st.lines?.length ? st.lines.join(' · ') : 'Réseau Casa Transport';
         const marker = L.marker([st.stop_lat, st.stop_lon], { icon: stationIcon });
-        marker.bindTooltip(`Station GTFS : <strong>${st.stop_name}</strong>`, { sticky: true });
+        marker.bindPopup(`<strong>Station ${st.stop_name}</strong><br/>Ligne(s) : <b>${linesStr}</b><br/><span style="font-size:10px;color:#64748b;">Arrêt GTFS officiel</span>`);
         transitGroup.addLayer(marker);
       });
     }
-  }, [transit, showStations, mapZoom, layerOpacity]);
+  }, [transit, showStations, mapZoom, layerOpacity, infraLayers]);
+
+  // Véhicules Tramway (T1-T4) & Busway (BW1-BW2) animés & orientés (SIMULÉ GTFS si pas de GPS live)
+  useEffect(() => {
+    if (!layersRef.current || !transit) return;
+    const { transitVehiclesGroup } = layersRef.current;
+
+    const renderVehicles = (sec: number) => {
+      transitVehiclesGroup.clearLayers();
+      if (!showStations || !infraLayers.vehicles) return;
+
+      const vehicles = computeSimulatedTransitVehicles(transit, infraLayers, sec);
+      vehicles.forEach((v) => {
+        const iconHtml = `
+          <div style="transform: rotate(${v.bearingDeg.toFixed(0)}deg); width: 24px; height: 24px; display:flex; align-items:center; justify-content:center;">
+            <div style="width: 18px; height: 18px; border-radius: ${v.modeType === 'busway' ? '5px' : '999px'}; background: ${v.color}; border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center;">
+              <div style="width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-bottom:7px solid #ffffff; margin-top:-2px;"></div>
+            </div>
+          </div>
+        `;
+        const marker = L.marker([v.lat, v.lon], {
+          icon: L.divIcon({
+            html: iconHtml,
+            className: 'transit-vehicle-pin',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          })
+        });
+        marker.bindPopup(`
+          <div style="font-size:11px; color:#0f172a; min-width:190px;">
+            <span style="display:inline-block;padding:1px 6px;border-radius:4px;font-weight:800;color:#fff;background:${v.color};">${v.routeShortName}</span>
+            <strong style="margin-left:4px;">${v.modeType === 'busway' ? 'Casabusway' : 'Casatramway'}</strong><br/>
+            <div style="margin-top:3px;">Direction : <b>${v.directionLabel}</b> (${v.headsign})</div>
+            <div>Station proche : <b>${v.nearestStation}</b></div>
+            <div>Fréquence : ${v.headwayMin} min</div>
+            <div style="margin-top:4px;font-size:10px;font-weight:700;color:#b45309;background:#fef3c7;padding:2px 6px;border-radius:4px;">${v.dataOrigin}</div>
+          </div>
+        `);
+        transitVehiclesGroup.addLayer(marker);
+      });
+    };
+
+    const start = performance.now();
+    renderVehicles(0);
+    if (!showStations || !infraLayers.vehicles) return;
+
+    const timer = setInterval(() => {
+      renderVehicles((performance.now() - start) / 1000);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [transit, showStations, infraLayers]);
 
   // Couche Position Utilisateur (GPS)
   useEffect(() => {
@@ -1247,6 +1323,15 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
                 value={layerOpacity}
                 onChange={(e) => setLayerOpacity(parseFloat(e.target.value))}
                 className="w-full h-1 accent-sky-600"
+              />
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <MapLayerManager
+                layers={infraLayers}
+                onChange={setInfraLayers}
+                realGpsAvailable={Boolean(transit?.real_gps_available)}
+                className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent max-h-64"
               />
             </div>
           </div>

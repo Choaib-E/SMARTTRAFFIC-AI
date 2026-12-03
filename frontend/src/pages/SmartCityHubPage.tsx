@@ -58,6 +58,14 @@ import {
   syncLeafletHybridOverlays,
   type UnifiedBasemapId
 } from '../config/mapConfig';
+import {
+  computeSimulatedTransitVehicles,
+  DEFAULT_INFRA_LAYERS,
+  getLineDirections,
+  type MapInfraLayersState,
+  type TransitLineKey
+} from '../config/transportLayers';
+import { MapLayerManager } from '../components/MapLayerManager';
 
 const CasablancaRealMap = lazy(() =>
   import('../components/CasablancaRealMap').then((m) => ({ default: m.CasablancaRealMap }))
@@ -114,6 +122,7 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
   const [mobileLayersOpen, setMobileLayersOpen] = useState(false);
   const [mobilePanelExpanded, setMobilePanelExpanded] = useState(true);
   const [tileErrorNotice, setTileErrorNotice] = useState(false);
+  const [infraLayers, setInfraLayers] = useState<MapInfraLayersState>(DEFAULT_INFRA_LAYERS);
 
   // Loading & error states
   const [loadingInitial, setLoadingInitial] = useState(true);
@@ -337,49 +346,89 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
       });
     }
 
-    if (subTab === 'transit' && transit) {
-      transit.lines.forEach((line) => {
-        const isSel = selectedLine?.route_id === line.route_id;
-        const poly = line.polyline || line.polylines_all_directions?.[0];
-        if (!poly || poly.length < 2) return;
-
-        L.polyline(poly, {
-          color: line.route_color || '#f43f5e',
-          weight: isSel ? 7 : selectedLine ? 2.5 : 4.5,
-          opacity: isSel ? 1 : selectedLine ? 0.35 : 0.88
-        })
-          .bindTooltip(`${line.route_short_name} — ${line.route_long_name}`)
-          .on('click', () => setSelectedLine(line))
-          .addTo(group);
-
-        if (animateTransit) {
-          const idx = Math.floor(((tramTick / 100) * (poly.length - 1)) % (poly.length - 1));
-          const pos = poly[idx];
-          if (pos) {
-            L.circleMarker(pos, {
-              radius: 5.5,
-              color: '#ffffff',
-              weight: 1.5,
-              fillColor: line.route_color || '#00f0ff',
-              fillOpacity: 1
-            })
-              .bindTooltip(`${line.route_short_name} (Estimation horaire GTFS)`)
+    // Couche Réseau Routier OSM (Autoroutes, Voies rapides, Principales, Secondaires)
+    if (transit) {
+      const addRoads = (
+        ways: TransitNetwork['motorways'],
+        enabled: boolean,
+        color: string,
+        weight: number,
+        label: string
+      ) => {
+        if (!enabled || !ways) return;
+        ways.forEach((w) => {
+          if (w.coordinates && w.coordinates.length >= 2) {
+            L.polyline(w.coordinates, { color, weight, opacity: 0.72, lineCap: 'round' })
+              .bindTooltip(`${label} : <strong>${w.name || label}</strong>`, { sticky: true })
               .addTo(group);
           }
-        }
+        });
+      };
+      addRoads(transit.motorways, infraLayers.roads.motorways, '#ef4444', 4.2, 'Autoroute');
+      addRoads(transit.trunk_roads, infraLayers.roads.trunk, '#f97316', 3.0, 'Voie rapide');
+      addRoads(transit.primary_roads, infraLayers.roads.primary, '#eab308', 2.0, 'Route principale');
+      addRoads(transit.secondary_roads, infraLayers.roads.secondary, '#38bdf8', 1.4, 'Route secondaire');
+    }
+
+    if (subTab === 'transit' && transit) {
+      transit.lines.forEach((line) => {
+        const key = (line.route_id || line.route_short_name) as TransitLineKey;
+        if (!infraLayers.lines[key]) return;
+        const isSel = selectedLine?.route_id === line.route_id;
+        const color = line.route_color?.startsWith('#') ? line.route_color : `#${line.route_color || '0284c7'}`;
+        const dirs = getLineDirections(line);
+
+        dirs.forEach((d) => {
+          if (!d.coords || d.coords.length < 2) return;
+          const isReturn = d.directionId === 1;
+          L.polyline(d.coords, {
+            color,
+            weight: isSel ? 7 : selectedLine ? 2.5 : 4.5,
+            opacity: isSel ? 1 : selectedLine ? 0.35 : 0.9,
+            dashArray: isReturn ? '6, 5' : line.mode_type === 'busway' || key.startsWith('BW') ? '10, 4' : undefined
+          })
+            .bindPopup(
+              `<strong>${line.mode_type === 'busway' ? 'Casabusway' : 'Casatramway'} ${line.route_short_name}</strong><br/>${line.route_long_name}<br/>Sens : <b>${d.label}</b> (${d.headsign})`
+            )
+            .on('click', () => setSelectedLine(line))
+            .addTo(group);
+        });
       });
 
-      (transit.stations || []).slice(0, 154).forEach((st) => {
-        L.circleMarker([st.stop_lat, st.stop_lon], {
-          radius: 3.5,
-          color: '#ffffff',
-          fillColor: '#0284c7',
-          fillOpacity: 0.95,
-          weight: 1
-        })
-          .bindTooltip(`Station : ${st.stop_name}`)
-          .addTo(group);
-      });
+      if (infraLayers.stations) {
+        (transit.stations || []).slice(0, 154).forEach((st) => {
+          const linesStr = st.lines?.length ? st.lines.join(' · ') : 'Casatramway / Busway';
+          L.circleMarker([st.stop_lat, st.stop_lon], {
+            radius: 4,
+            color: '#ffffff',
+            fillColor: '#0284c7',
+            fillOpacity: 0.95,
+            weight: 1.2
+          })
+            .bindPopup(`<strong>Station ${st.stop_name}</strong><br/>Ligne(s) : <b>${linesStr}</b><br/><span style="font-size:10px;color:#64748b;">Arrêt GTFS officiel</span>`)
+            .addTo(group);
+        });
+      }
+
+      if (infraLayers.vehicles && animateTransit) {
+        const simVehicles = computeSimulatedTransitVehicles(transit, infraLayers, tramTick * 1.4);
+        simVehicles.forEach((v) => {
+          const html = `
+            <div style="transform: rotate(${v.bearingDeg.toFixed(0)}deg); width: 22px; height: 22px; display:flex; align-items:center; justify-content:center;">
+              <div style="width: 17px; height: 17px; border-radius: ${v.modeType === 'busway' ? '5px' : '999px'}; background: ${v.color}; border: 2px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center;">
+                <div style="width:0; height:0; border-left:3.5px solid transparent; border-right:3.5px solid transparent; border-bottom:6px solid #ffffff; margin-top:-1px;"></div>
+              </div>
+            </div>
+          `;
+          L.marker([v.lat, v.lon], {
+            icon: L.divIcon({ html, className: 'hub-transit-veh', iconSize: [22, 22], iconAnchor: [11, 11] })
+          })
+            .bindPopup(
+              `<strong>${v.modeType === 'busway' ? 'Busway' : 'Tramway'} ${v.routeShortName}</strong><br/>Direction : <b>${v.directionLabel}</b> (${v.headsign})<br/>Station proche : <b>${v.nearestStation}</b><br/><span style="font-size:10px;color:#b45309;font-weight:700;">${v.dataOrigin}</span>`
+            )
+            .addTo(group);
+        });
+      }
     }
 
     if (subTab === 'safety') {
@@ -451,7 +500,8 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
     citizenReports,
     incidents,
     accessibility,
-    emergencyRoute
+    emergencyRoute,
+    infraLayers
   ]);
 
   const flyToZone = (idx: number) => {
@@ -723,7 +773,7 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
                   </button>
 
                   {mobileLayersOpen && (
-                    <div className="mt-1.5 w-60 max-w-[82vw] rounded-2xl border border-white/15 bg-[#070d1c]/95 backdrop-blur-xl p-3 text-xs text-slate-200 shadow-2xl space-y-2.5 right-0 absolute">
+                    <div className="mt-1.5 w-72 max-w-[85vw] max-h-[65dvh] overflow-y-auto rounded-2xl border border-white/15 bg-[#070d1c]/95 backdrop-blur-xl p-3 text-xs text-slate-200 shadow-2xl space-y-2.5 right-0 absolute">
                       <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
                         <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300">
                           Contrôle Cartographique
@@ -773,6 +823,15 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div className="pt-1.5 border-t border-white/10">
+                        <MapLayerManager
+                          layers={infraLayers}
+                          onChange={setInfraLayers}
+                          realGpsAvailable={Boolean(transit?.real_gps_available)}
+                          className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent text-slate-200 max-h-none"
+                        />
                       </div>
                     </div>
                   )}

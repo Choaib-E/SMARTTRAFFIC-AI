@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Search, X } from 'lucide-react';
+import { Search, X, Layers } from 'lucide-react';
 import {
   TrafficSegment,
   IncidentItem,
@@ -15,8 +15,16 @@ import {
 import type { TwinVisualMode, TwinSelectionEvent } from '../config/twinProjection';
 import { CASABLANCA_COMMUNE_CENTROIDS } from '../config/casablancaCommunes';
 import { MAPLIBRE_VECTOR_STYLES, MAP_PROVIDERS, type UnifiedBasemapId } from '../config/mapConfig';
+import {
+  computeSimulatedTransitVehicles,
+  DEFAULT_INFRA_LAYERS,
+  getLineDirections,
+  type MapInfraLayersState,
+  type TransitLineKey
+} from '../config/transportLayers';
 import { api } from '../services/api';
 import { TrafficMap } from './TrafficMap';
+import { MapLayerManager } from './MapLayerManager';
 
 export type RealBasemapId = UnifiedBasemapId;
 
@@ -278,6 +286,8 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<LocationSuggestion[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [infraLayers, setInfraLayers] = useState<MapInfraLayersState>(DEFAULT_INFRA_LAYERS);
+  const [showLayerMgr, setShowLayerMgr] = useState(false);
 
   const toggles = useMemo<RealMapLayerToggles>(
     () => ({
@@ -290,8 +300,8 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
   );
 
   // Latest mutable refs so map click handlers never duplicate across renders
-  const dataRef = useRef({ segments, parkings });
-  dataRef.current = { segments, parkings };
+  const dataRef = useRef({ segments, parkings, transit, infraLayers });
+  dataRef.current = { segments, parkings, transit, infraLayers };
   const playRef = useRef(isPlaying);
   const speedRef = useRef(speedMultiplier);
   const selectCbRef = useRef(onSelectEntity);
@@ -513,12 +523,75 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     };
 
+    const onTransitLineClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      new maplibregl.Popup({ closeButton: true, maxWidth: '280px' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <span style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;color:#fff;background:${escapeHtml(f.properties.color)}">${escapeHtml(f.properties.route_short_name)}</span>
+            <strong style="margin-left:4px;">${escapeHtml(f.properties.mode_label)}</strong><br/>
+            <div style="margin-top:3px;font-weight:600;">${escapeHtml(f.properties.route_long_name)}</div>
+            <div style="font-size:11px;color:#334155;">Sens : <b>${escapeHtml(f.properties.direction_label)}</b> (${escapeHtml(f.properties.headsign)})</div>
+            <div style="font-size:10px;color:#475569;">Fréquence GTFS : ${escapeHtml(f.properties.headway)}</div>
+          </div>`
+        )
+        .addTo(map);
+    };
+
+    const onStationClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      new maplibregl.Popup({ closeButton: true, maxWidth: '260px' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <strong>Station ${escapeHtml(f.properties.name)}</strong><br/>
+            Lignes : <b>${escapeHtml(f.properties.lines_label || 'Réseau Casatramway')}</b><br/>
+            <span style="font-size:10px;color:#475569;">Arrêt GTFS officiel Casablanca</span>
+          </div>`
+        )
+        .addTo(map);
+    };
+
+    const onTransitVehicleClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f?.properties) return;
+      new maplibregl.Popup({ closeButton: true, maxWidth: '280px' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;">
+            <span style="display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:800;color:#fff;background:${escapeHtml(f.properties.color)}">${escapeHtml(f.properties.route)}</span>
+            <strong style="margin-left:4px;">${escapeHtml(f.properties.mode_label)}</strong><br/>
+            Direction : <b>${escapeHtml(f.properties.direction_label)}</b> (${escapeHtml(f.properties.headsign)})<br/>
+            Station proche : <b>${escapeHtml(f.properties.nearest_station)}</b><br/>
+            Fréquence GTFS : ${escapeHtml(f.properties.headway_min)} min<br/>
+            <span style="display:inline-block;margin-top:4px;font-size:10px;font-weight:700;color:#b45309;background:#fef3c7;padding:1px 5px;border-radius:4px;">${escapeHtml(f.properties.data_origin)}</span>
+          </div>`
+        )
+        .addTo(map);
+    };
+
     map.on('click', 'lyr-traffic-roads', onRoadClick);
     map.on('click', 'lyr-parkings', onParkingClick);
     map.on('click', 'lyr-incidents', onIncidentClick);
     map.on('click', 'lyr-roundabouts', onRoundaboutClick);
+    map.on('click', 'lyr-transit-lines-aller', onTransitLineClick);
+    map.on('click', 'lyr-transit-lines-retour', onTransitLineClick);
+    map.on('click', 'lyr-transit-stations', onStationClick);
+    map.on('click', 'lyr-transit-vehicles', onTransitVehicleClick);
 
-    const interactiveIds = ['lyr-traffic-roads', 'lyr-parkings', 'lyr-incidents', 'lyr-roundabouts'];
+    const interactiveIds = [
+      'lyr-traffic-roads',
+      'lyr-parkings',
+      'lyr-incidents',
+      'lyr-roundabouts',
+      'lyr-transit-lines-aller',
+      'lyr-transit-lines-retour',
+      'lyr-transit-stations',
+      'lyr-transit-vehicles'
+    ];
     const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
     const onLeave = () => { map.getCanvas().style.cursor = ''; };
     interactiveIds.forEach((lid) => {
@@ -531,6 +604,10 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       map.off('click', 'lyr-parkings', onParkingClick);
       map.off('click', 'lyr-incidents', onIncidentClick);
       map.off('click', 'lyr-roundabouts', onRoundaboutClick);
+      map.off('click', 'lyr-transit-lines-aller', onTransitLineClick);
+      map.off('click', 'lyr-transit-lines-retour', onTransitLineClick);
+      map.off('click', 'lyr-transit-stations', onStationClick);
+      map.off('click', 'lyr-transit-vehicles', onTransitVehicleClick);
       interactiveIds.forEach((lid) => {
         map.off('mouseenter', lid, onEnter);
         map.off('mouseleave', lid, onLeave);
@@ -733,44 +810,119 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
 
-    // Transit GTFS Routes + Progressive Station Labels
-    const transitLineFeatures: GeoJSON.Feature[] =
-      toggles.showTransit && transit?.lines
-        ? transit.lines
-            .map((line) => {
-              const raw = line.polyline || line.polylines_all_directions?.[0];
-              if (!raw || raw.length < 2) return null;
-              return {
-                type: 'Feature',
-                geometry: { type: 'LineString', coordinates: raw.map(([lat, lon]) => [lon, lat]) },
-                properties: {
-                  name: `${line.route_short_name} — ${line.route_long_name}`,
-                  color: line.route_color || '#f43f5e'
-                }
-              } as GeoJSON.Feature;
-            })
-            .filter(Boolean) as GeoJSON.Feature[]
-        : [];
-    upsertSource('src-transit-lines', { type: 'FeatureCollection', features: transitLineFeatures });
-    if (!map.getLayer('lyr-transit-lines')) {
+    // Hiérarchie Réseau Routier OSM (Autoroutes, Voies rapides, Principales, Secondaires)
+    const osmRoadFeatures: GeoJSON.Feature[] = [];
+    const pushOsmRoads = (
+      ways: TransitNetwork['motorways'],
+      enabled: boolean,
+      color: string,
+      width: number,
+      cat: string
+    ) => {
+      if (!enabled || !ways) return;
+      for (const w of ways) {
+        if (!w.coordinates || w.coordinates.length < 2) continue;
+        osmRoadFeatures.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: w.coordinates.map(([lat, lon]) => [lon, lat]) },
+          properties: { name: w.name || cat, color, width, cat }
+        });
+      }
+    };
+    pushOsmRoads(transit?.motorways, infraLayers.roads.motorways, '#ef4444', 4.2, 'Autoroute');
+    pushOsmRoads(transit?.trunk_roads, infraLayers.roads.trunk, '#f97316', 3.0, 'Voie rapide');
+    pushOsmRoads(transit?.primary_roads, infraLayers.roads.primary, '#eab308', 2.1, 'Route principale');
+    pushOsmRoads(transit?.secondary_roads, infraLayers.roads.secondary, '#38bdf8', 1.5, 'Route secondaire');
+
+    upsertSource('src-osm-roads-hierarchy', { type: 'FeatureCollection', features: osmRoadFeatures });
+    if (!map.getLayer('lyr-osm-roads-hierarchy')) {
       map.addLayer({
-        id: 'lyr-transit-lines',
+        id: 'lyr-osm-roads-hierarchy',
         type: 'line',
-        source: 'src-transit-lines',
+        source: 'src-osm-roads-hierarchy',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': mode === 'public_transport' ? 4.5 : 2.2,
-          'line-opacity': mode === 'public_transport' ? 0.95 : 0.65
+          'line-width': ['get', 'width'],
+          'line-opacity': 0.78
+        }
+      });
+    }
+
+    // Transit GTFS Routes (T1-T4 & BW1-BW2) avec différenciation Aller / Retour
+    const allerFeatures: GeoJSON.Feature[] = [];
+    const retourFeatures: GeoJSON.Feature[] = [];
+    if (toggles.showTransit && transit?.lines) {
+      transit.lines.forEach((line) => {
+        const key = (line.route_id || line.route_short_name) as TransitLineKey;
+        if (!infraLayers.lines[key]) return;
+        const color = line.route_color?.startsWith('#') ? line.route_color : `#${line.route_color || '0284c7'}`;
+        const modeLabel = line.mode_type === 'busway' || key.startsWith('BW') ? 'Casabusway' : 'Casatramway';
+        const headway = line.headway_info
+          ? `${line.headway_info.min_headway_min}–${line.headway_info.max_headway_min} min`
+          : 'Planifié GTFS';
+        const dirs = getLineDirections(line);
+        dirs.forEach((d) => {
+          if (!d.coords || d.coords.length < 2) return;
+          const feat: GeoJSON.Feature = {
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: d.coords.map(([lat, lon]) => [lon, lat]) },
+            properties: {
+              route_id: key,
+              route_short_name: line.route_short_name,
+              route_long_name: line.route_long_name,
+              mode_label: modeLabel,
+              direction_label: d.label,
+              headsign: d.headsign,
+              headway,
+              color
+            }
+          };
+          if (d.directionId === 1) retourFeatures.push(feat);
+          else allerFeatures.push(feat);
+        });
+      });
+    }
+    upsertSource('src-transit-lines-aller', { type: 'FeatureCollection', features: allerFeatures });
+    if (!map.getLayer('lyr-transit-lines-aller')) {
+      map.addLayer({
+        id: 'lyr-transit-lines-aller',
+        type: 'line',
+        source: 'src-transit-lines-aller',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': mode === 'public_transport' ? 4.8 : 3.2,
+          'line-opacity': 0.94
+        }
+      });
+    }
+
+    upsertSource('src-transit-lines-retour', { type: 'FeatureCollection', features: retourFeatures });
+    if (!map.getLayer('lyr-transit-lines-retour')) {
+      map.addLayer({
+        id: 'lyr-transit-lines-retour',
+        type: 'line',
+        source: 'src-transit-lines-retour',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': mode === 'public_transport' ? 3.8 : 2.5,
+          'line-dasharray': [2.2, 1.4],
+          'line-opacity': 0.86
         }
       });
     }
 
     const transitStationFeatures: GeoJSON.Feature[] =
-      toggles.showTransit && transit?.stations
+      toggles.showTransit && infraLayers.stations && transit?.stations
         ? transit.stations.map((st) => ({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [st.stop_lon, st.stop_lat] },
-            properties: { name: st.stop_name }
+            properties: {
+              name: st.stop_name,
+              lines_label: st.lines?.length ? st.lines.join(' · ') : 'Réseau Casa Transport'
+            }
           }))
         : [];
     upsertSource('src-transit-stations', { type: 'FeatureCollection', features: transitStationFeatures });
@@ -779,12 +931,12 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         id: 'lyr-transit-stations',
         type: 'circle',
         source: 'src-transit-stations',
-        minzoom: 11.5,
+        minzoom: 11,
         paint: {
-          'circle-radius': mode === 'public_transport' ? 4.5 : 3,
+          'circle-radius': mode === 'public_transport' ? 4.8 : 3.5,
           'circle-color': '#ffffff',
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#e11d48'
+          'circle-stroke-width': 1.8,
+          'circle-stroke-color': '#0284c7'
         }
       });
     }
@@ -793,7 +945,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         id: 'lyr-transit-station-labels',
         type: 'symbol',
         source: 'src-transit-stations',
-        minzoom: 13.8,
+        minzoom: 13.5,
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 10.5,
@@ -805,6 +957,84 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
           'text-color': basemap === 'classic' ? '#0f172a' : '#fef08a',
           'text-halo-color': basemap === 'classic' ? '#ffffff' : '#050914',
           'text-halo-width': 1.6
+        }
+      });
+    }
+
+    // Véhicules Tramway & Busway orientés selon la direction du tracé GTFS
+    if (!map.hasImage('transit-arrow-glyph')) {
+      const sz = 28;
+      const c = document.createElement('canvas');
+      c.width = sz;
+      c.height = sz;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(sz / 2, 2);
+        ctx.lineTo(sz - 5, sz - 5);
+        ctx.lineTo(sz / 2, sz - 10);
+        ctx.lineTo(5, sz - 5);
+        ctx.closePath();
+        ctx.fill();
+        map.addImage('transit-arrow-glyph', ctx.getImageData(0, 0, sz, sz));
+      }
+    }
+    const initTransitVeh = computeSimulatedTransitVehicles(transit || null, infraLayers, 0);
+    upsertSource('src-transit-vehicles', {
+      type: 'FeatureCollection',
+      features: toggles.showTransit
+        ? initTransitVeh.map((v) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+            properties: {
+              route: v.routeShortName,
+              mode_label: v.modeType === 'busway' ? 'Busway' : 'Tramway',
+              direction_label: v.directionLabel,
+              headsign: v.headsign,
+              nearest_station: v.nearestStation,
+              headway_min: v.headwayMin,
+              color: v.color,
+              bearing: v.bearingDeg,
+              data_origin: v.dataOrigin
+            }
+          }))
+        : []
+    });
+    if (!map.getLayer('lyr-transit-vehicles-halo')) {
+      map.addLayer({
+        id: 'lyr-transit-vehicles-halo',
+        type: 'circle',
+        source: 'src-transit-vehicles',
+        paint: {
+          'circle-radius': 9,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff',
+          'circle-opacity': 0.95
+        }
+      });
+    }
+    if (!map.getLayer('lyr-transit-vehicles')) {
+      map.addLayer({
+        id: 'lyr-transit-vehicles',
+        type: 'symbol',
+        source: 'src-transit-vehicles',
+        layout: {
+          'icon-image': 'transit-arrow-glyph',
+          'icon-size': 0.52,
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'text-field': ['get', 'route'],
+          'text-size': 9,
+          'text-offset': [0, -1.4],
+          'text-allow-overlap': false
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': '#050914',
+          'text-halo-width': 1.4
         }
       });
     }
@@ -922,7 +1152,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       });
     }
     vehiclesRef.current = tracks;
-  }, [styleLoadedSeq, segments, incidents, citizenReports, transit, parkings, roadRisks, roadGraph, airQualityAqi, mode, detourPolylines, toggles, basemap, viewDimension]);
+  }, [styleLoadedSeq, segments, incidents, citizenReports, transit, parkings, roadRisks, roadGraph, airQualityAqi, mode, detourPolylines, toggles, basemap, viewDimension, infraLayers]);
 
   // 6. Integrated-GPU Friendly Animation Loop (~24 FPS, skips when paused)
   useEffect(() => {
@@ -930,6 +1160,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
     let rafId = 0;
     let lastTick = performance.now();
     let lastDraw = 0;
+    let lastTransitUpdate = 0;
 
     const step = (now: number) => {
       rafId = requestAnimationFrame(step);
@@ -942,30 +1173,60 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
       const map = mapRef.current;
       const src = map?.getSource('src-vehicles') as maplibregl.GeoJSONSource | undefined;
       const tracks = vehiclesRef.current;
-      if (!src || !tracks.length) return;
-
-      const mult = speedRef.current;
-      const features: GeoJSON.Feature[] = [];
-      for (let i = 0; i < tracks.length; i++) {
-        const t = tracks[i];
-        if (!t.stopped && mult > 0) {
-          t.progress = (t.progress + t.speedFactor * mult * dt) % 1;
+      if (src && tracks.length) {
+        const mult = speedRef.current;
+        const features: GeoJSON.Feature[] = [];
+        for (let i = 0; i < tracks.length; i++) {
+          const t = tracks[i];
+          if (!t.stopped && mult > 0) {
+            t.progress = (t.progress + t.speedFactor * mult * dt) % 1;
+          }
+          const fIdx = t.progress * (t.coords.length - 1);
+          const i0 = Math.min(Math.floor(fIdx), t.coords.length - 2);
+          const frac = fIdx - i0;
+          const p0 = t.coords[i0];
+          const p1 = t.coords[i0 + 1];
+          features.push({
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [p0[0] + (p1[0] - p0[0]) * frac, p0[1] + (p1[1] - p0[1]) * frac]
+            },
+            properties: { color: t.color }
+          });
         }
-        const fIdx = t.progress * (t.coords.length - 1);
-        const i0 = Math.min(Math.floor(fIdx), t.coords.length - 2);
-        const frac = fIdx - i0;
-        const p0 = t.coords[i0];
-        const p1 = t.coords[i0 + 1];
-        features.push({
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: [p0[0] + (p1[0] - p0[0]) * frac, p0[1] + (p1[1] - p0[1]) * frac]
-          },
-          properties: { color: t.color }
-        });
+        src.setData({ type: 'FeatureCollection', features });
       }
-      src.setData({ type: 'FeatureCollection', features });
+
+      if (map && now - lastTransitUpdate >= 450) {
+        lastTransitUpdate = now;
+        const tSrc = map.getSource('src-transit-vehicles') as maplibregl.GeoJSONSource | undefined;
+        if (tSrc) {
+          const simList = computeSimulatedTransitVehicles(
+            dataRef.current.transit || null,
+            dataRef.current.infraLayers,
+            (now / 1000) * Math.max(0.5, speedRef.current)
+          );
+          tSrc.setData({
+            type: 'FeatureCollection',
+            features: simList.map((v) => ({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+              properties: {
+                route: v.routeShortName,
+                mode_label: v.modeType === 'busway' ? 'Busway' : 'Tramway',
+                direction_label: v.directionLabel,
+                headsign: v.headsign,
+                nearest_station: v.nearestStation,
+                headway_min: v.headwayMin,
+                color: v.color,
+                bearing: v.bearingDeg,
+                data_origin: v.dataOrigin
+              }
+            }))
+          });
+        }
+      }
     };
 
     rafId = requestAnimationFrame(step);
@@ -1049,6 +1310,34 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
           )}
         </div>
       )}
+
+      {/* Gestionnaire de Couches Transport & Réseau Routier */}
+      <div className="absolute top-3 right-12 z-30 flex flex-col items-end pointer-events-auto">
+        <button
+          type="button"
+          onClick={() => setShowLayerMgr((v) => !v)}
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold backdrop-blur-xl shadow-lg transition-all ${
+            showLayerMgr
+              ? 'border-cyan-400 bg-cyan-500 text-slate-950'
+              : 'border-slate-200/80 dark:border-white/15 bg-white/92 dark:bg-[#070d1c]/90 text-slate-800 dark:text-slate-100'
+          }`}
+          title="Gérer les lignes Tramway/Busway, véhicules & réseau routier"
+        >
+          <Layers className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Couches T1-BW2 & Routes</span>
+          <span className="sm:hidden">Couches</span>
+        </button>
+
+        {showLayerMgr && (
+          <MapLayerManager
+            layers={infraLayers}
+            onChange={setInfraLayers}
+            onClose={() => setShowLayerMgr(false)}
+            realGpsAvailable={Boolean(transit?.real_gps_available)}
+            className="mt-1.5"
+          />
+        )}
+      </div>
     </div>
   );
 };

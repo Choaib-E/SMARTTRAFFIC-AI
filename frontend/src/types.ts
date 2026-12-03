@@ -203,6 +203,14 @@ export interface LocationSuggestion {
   type?: string;
 }
 
+export interface TransitDirection {
+  direction_id: number;
+  direction_label: 'Aller' | 'Retour' | string;
+  headsign?: string;
+  shape_id?: string;
+  polyline: [number, number][];
+}
+
 export interface TransitLine {
   route_id: string;
   route_short_name: string;
@@ -212,6 +220,7 @@ export interface TransitLine {
   mode_type?: 'tramway' | 'busway';
   polyline?: [number, number][];
   polylines_all_directions?: [number, number][][];
+  directions?: TransitDirection[];
   headway_info?: {
     min_headway_min: number;
     max_headway_min: number;
@@ -228,7 +237,7 @@ export interface TrainStation {
 }
 
 export interface OSMWayLayer {
-  id: number;
+  id: number | string;
   name: string;
   highway?: string;
   railway?: string;
@@ -244,11 +253,18 @@ export interface TransitNetwork {
     stop_name: string;
     stop_lat: number;
     stop_lon: number;
+    lines?: string[];
   }[];
   lines: TransitLine[];
   train_stations?: TrainStation[];
   railways?: OSMWayLayer[];
   motorways?: OSMWayLayer[];
+  trunk_roads?: OSMWayLayer[];
+  primary_roads?: OSMWayLayer[];
+  secondary_roads?: OSMWayLayer[];
+  bus_stops?: { id: number; name: string; lat: number; lon: number }[];
+  vehicle_feed_mode?: string;
+  real_gps_available?: boolean;
   schedule_note?: string;
   source_type?: string;
 }

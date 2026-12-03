@@ -10,8 +10,13 @@ TRAFFIC_PROCESSED_DIR = Path("dataset/processed/traffic")
 COMMUNES_META_PATH = Path("dataset/processed/communes_metadata.parquet")
 WEATHER_PROCESSED_PATH = Path("dataset/processed/weather/weather_2024.parquet")
 GTFS_PROCESSED_DIR = Path("dataset/processed/gtfs")
-GTFS_RAW_DIR = Path("dataset/raw/gtfs-tramway")
+GTFS_RAW_DIR = (
+    Path("dataset/raw/gtfs-tramway")
+    if Path("dataset/raw/gtfs-tramway").exists()
+    else Path("gtfs-tramway")
+)
 OSM_LAYERS_PATH = Path("dataset/processed/osm_casablanca_layers.json")
+ROAD_GRAPH_PATH = Path("dataset/processed/casablanca_road_graph.json")
 METRICS_JSON = Path("machine_learning/models/metrics.json")
 
 
@@ -21,6 +26,7 @@ class AnalyticsService:
         self._heatmap_cache: Optional[List[Dict[str, Any]]] = None
         self._accidents_cache: Optional[Dict[str, Any]] = None
         self._weather_hist_cache: Optional[Dict[str, Any]] = None
+        self._transit_cache: Optional[Dict[str, Any]] = None
 
     async def get_all_communes_kpi(self) -> List[Dict[str, Any]]:
         """
@@ -260,12 +266,18 @@ class AnalyticsService:
     async def get_transit_network(self) -> Dict[str, Any]:
         """
         Récupère les stations, lignes complètes (aller & retour), fréquences GTFS Casatramway/Busway
-        ainsi que les gares et lignes ferroviaires ONCF extraites d'OpenStreetMap.
+        ainsi que les gares, lignes ferroviaires ONCF et la hiérarchie routière OSM.
         """
+        if self._transit_cache is not None:
+            return self._transit_cache
+
         stops = []
         routes = []
+        shapes_by_id: Dict[str, List[List[float]]] = {}
         shapes_by_line: Dict[str, List[List[List[float]]]] = {}
         headways_by_line: Dict[str, Dict[str, Any]] = {}
+        directions_by_line: Dict[str, List[Dict[str, Any]]] = {}
+        stop_to_lines: Dict[str, List[str]] = {}
 
         stops_path = GTFS_PROCESSED_DIR / "stops.parquet"
         if stops_path.exists():
@@ -281,61 +293,175 @@ class AnalyticsService:
             for shape_id, group in df_shapes.groupby("shape_id"):
                 sorted_group = group.sort_values("shape_pt_sequence")
                 coords = sorted_group[["shape_pt_lat", "shape_pt_lon"]].values.tolist()
-                line_key = str(shape_id).replace("shape_", "").split("_")[0]
+                sid = str(shape_id)
+                shapes_by_id[sid] = coords
+                line_key = sid.replace("shape_", "").split("_")[0]
                 shapes_by_line.setdefault(line_key, []).append(coords)
 
-        # Fréquences planifiées GTFS (frequencies.txt + trips.txt)
+        # Fréquences, directions Aller/Retour et appartenance stations <-> lignes depuis GTFS
         freq_path = GTFS_RAW_DIR / "frequencies.txt"
         trips_path = GTFS_RAW_DIR / "trips.txt"
-        if freq_path.exists() and trips_path.exists():
+        stop_times_path = GTFS_RAW_DIR / "stop_times.txt"
+
+        if trips_path.exists():
             try:
-                df_f = pd.read_csv(freq_path)
                 df_t = pd.read_csv(trips_path)
-                merged = df_t.merge(df_f, on="trip_id")
-                for lid, grp in merged.groupby("route_id"):
-                    headways_by_line[str(lid)] = {
-                        "min_headway_min": round(float(grp["headway_secs"].min()) / 60.0, 1),
-                        "max_headway_min": round(float(grp["headway_secs"].max()) / 60.0, 1),
-                        "service_window": "05:30 - 23:45 (GTFS statique planifié)",
-                    }
+                for lid, grp in df_t.groupby("route_id"):
+                    lid_str = str(lid)
+                    dir_list: List[Dict[str, Any]] = []
+                    seen_dirs = set()
+                    for _, row in grp.drop_duplicates(subset=["direction_id", "shape_id"]).iterrows():
+                        did = int(row.get("direction_id", 0))
+                        sid = str(row.get("shape_id", ""))
+                        if did in seen_dirs:
+                            continue
+                        seen_dirs.add(did)
+                        poly = shapes_by_id.get(sid, [])
+                        if not poly:
+                            alt_sid = f"shape_{lid_str}_{did}"
+                            poly = shapes_by_id.get(alt_sid, [])
+                        if poly:
+                            dir_list.append({
+                                "direction_id": did,
+                                "direction_label": "Aller" if did == 0 else "Retour",
+                                "headsign": str(row.get("trip_headsign") or ("Aller" if did == 0 else "Retour")),
+                                "shape_id": sid,
+                                "polyline": poly,
+                            })
+                    if dir_list:
+                        directions_by_line[lid_str] = sorted(dir_list, key=lambda d: d["direction_id"])
+
+                if stop_times_path.exists():
+                    df_st = pd.read_csv(stop_times_path, usecols=["trip_id", "stop_id"])
+                    merged_st = df_st.merge(df_t[["trip_id", "route_id"]].drop_duplicates(), on="trip_id")
+                    for stop_id_val, sgrp in merged_st.groupby("stop_id"):
+                        stop_to_lines[str(stop_id_val)] = sorted(sgrp["route_id"].astype(str).unique().tolist())
+
+                if freq_path.exists():
+                    df_f = pd.read_csv(freq_path)
+                    merged = df_t.merge(df_f, on="trip_id")
+                    for lid, grp in merged.groupby("route_id"):
+                        headways_by_line[str(lid)] = {
+                            "min_headway_min": round(float(grp["headway_secs"].min()) / 60.0, 1),
+                            "max_headway_min": round(float(grp["headway_secs"].max()) / 60.0, 1),
+                            "service_window": "05:30 - 23:45 (GTFS statique planifié)",
+                        }
             except Exception:
                 pass
 
+        for st in stops:
+            st["lines"] = stop_to_lines.get(str(st.get("stop_id", "")), [])
+
         for r in routes:
             lid = str(r.get("route_id"))
-            paths = shapes_by_line.get(lid, [])
+            col = str(r.get("route_color") or "0284c7").strip()
+            r["route_color"] = col if col.startswith("#") else f"#{col}"
+            dirs = directions_by_line.get(lid, [])
+            paths = [d["polyline"] for d in dirs] if dirs else shapes_by_line.get(lid, [])
             r["polyline"] = paths[0] if paths else []
             r["polylines_all_directions"] = paths
+            r["directions"] = dirs
             r["headway_info"] = headways_by_line.get(lid)
             r["mode_type"] = "busway" if lid.startswith("BW") else "tramway"
 
-        osm_rail = {"train_stations": [], "railways": [], "motorways": []}
+        osm_infra: Dict[str, Any] = {
+            "train_stations": [],
+            "railways": [],
+            "motorways": [],
+            "trunk_roads": [],
+            "primary_roads": [],
+            "secondary_roads": [],
+            "bus_stops": [],
+        }
         if OSM_LAYERS_PATH.exists():
             try:
                 with open(OSM_LAYERS_PATH, "r", encoding="utf-8") as f:
                     osm_data = json.load(f)
-                    osm_rail["train_stations"] = osm_data.get("train_stations", [])
-                    osm_rail["railways"] = osm_data.get("railways", [])
-                    osm_rail["motorways"] = osm_data.get("motorways", [])
+                    osm_infra["train_stations"] = osm_data.get("train_stations", [])
+                    osm_infra["railways"] = osm_data.get("railways", [])
+                    osm_infra["motorways"] = osm_data.get("motorways", [])
+                    osm_infra["trunk_roads"] = osm_data.get("trunk_roads", [])[:450]
+                    osm_infra["primary_roads"] = osm_data.get("primary_roads", [])[:450]
+                    osm_infra["bus_stops"] = osm_data.get("bus_stops", [])[:400]
             except Exception:
                 pass
 
-        return {
+        if ROAD_GRAPH_PATH.exists():
+            try:
+                with open(ROAD_GRAPH_PATH, "r", encoding="utf-8") as f:
+                    rg = json.load(f)
+                    node_coords = {
+                        n["id"]: [n["lat"], n["lon"]]
+                        for n in rg.get("nodes", [])
+                        if "id" in n and "lat" in n and "lon" in n
+                    }
+                    sec = []
+                    for edge in rg.get("edges", []):
+                        if edge.get("highway") == "secondary":
+                            p1 = node_coords.get(edge.get("u"))
+                            p2 = node_coords.get(edge.get("v"))
+                            coords = edge.get("coordinates") or ([p1, p2] if p1 and p2 else [])
+                            if len(coords) >= 2:
+                                sec.append({
+                                    "id": edge.get("way_id") or f"{edge.get('u')}-{edge.get('v')}",
+                                    "name": edge.get("name") or "Route secondaire",
+                                    "highway": "secondary",
+                                    "maxspeed": str(edge.get("maxspeed") or ""),
+                                    "coordinates": coords,
+                                })
+                    osm_infra["secondary_roads"] = sec
+            except Exception:
+                pass
+
+        self._transit_cache = {
             "total_stations": len(stops),
             "lines_count": len(routes),
             "stations": stops,
             "lines": routes,
-            "train_stations": osm_rail["train_stations"],
-            "railways": osm_rail["railways"],
-            "motorways": osm_rail["motorways"],
-            "schedule_note": "Horaires et intervalles issus du flux GTFS statique officiel Casa Transport (aucun suivi GPS véhicule temps réel disponible).",
+            "train_stations": osm_infra["train_stations"],
+            "railways": osm_infra["railways"],
+            "motorways": osm_infra["motorways"],
+            "trunk_roads": osm_infra["trunk_roads"],
+            "primary_roads": osm_infra["primary_roads"],
+            "secondary_roads": osm_infra["secondary_roads"],
+            "bus_stops": osm_infra["bus_stops"],
+            "vehicle_feed_mode": "GTFS_TIMETABLE_SIMULATION",
+            "real_gps_available": False,
+            "schedule_note": "Horaires et tracés Aller/Retour issus du flux GTFS statique Casa Transport ; positions véhicules simulées d'après les tracés GTFS (aucun flux GPS temps réel raccordé).",
             "source_type": "GTFS_OFFICIAL_REAL_GEOMETRY",
         }
+        return self._transit_cache
 
     async def get_osm_infrastructure_layers(self) -> Dict[str, Any]:
         if OSM_LAYERS_PATH.exists():
             with open(OSM_LAYERS_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+            if ROAD_GRAPH_PATH.exists():
+                try:
+                    with open(ROAD_GRAPH_PATH, "r", encoding="utf-8") as rgf:
+                        rg = json.load(rgf)
+                        nc = {
+                            n["id"]: [n["lat"], n["lon"]]
+                            for n in rg.get("nodes", [])
+                            if "id" in n and "lat" in n and "lon" in n
+                        }
+                        sec_list = []
+                        for e in rg.get("edges", []):
+                            if e.get("highway") == "secondary":
+                                p1 = nc.get(e.get("u"))
+                                p2 = nc.get(e.get("v"))
+                                coords = e.get("coordinates") or ([p1, p2] if p1 and p2 else [])
+                                if len(coords) >= 2:
+                                    sec_list.append({
+                                        "id": e.get("way_id") or f"{e.get('u')}-{e.get('v')}",
+                                        "name": e.get("name") or "Route secondaire",
+                                        "highway": "secondary",
+                                        "coordinates": coords,
+                                    })
+                        data["secondary_roads"] = sec_list
+                except Exception:
+                    pass
+            return data
         return {"source": "UNAVAILABLE", "counts": {}, "motorways": [], "railways": [], "train_stations": []}
 
     async def get_ml_metrics(self) -> Dict[str, Any]:
