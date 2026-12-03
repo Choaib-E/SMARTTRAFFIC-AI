@@ -308,12 +308,16 @@ export interface UserProfile {
 
 export interface HeatmapCell {
   day_index: number;
-  day_name: string;
+  day_name?: string;
+  day_of_week?: string;
   hour: number;
   avg_tti: number;
   avg_speed_kmh: number;
-  congestion_level: 'FLUID' | 'MODERATE' | 'HEAVY' | 'CRITICAL';
-  observations_count: number;
+  congestion_pct?: number;
+  congestion_level?: 'FLUID' | 'MODERATE' | 'HEAVY' | 'CRITICAL';
+  observations_count?: number;
+  observations?: number;
+  obs_count?: number;
 }
 
 export interface AccidentsSummary {
@@ -383,16 +387,6 @@ export interface SystemStatusResponse {
   };
 }
 
-
-export interface HeatmapCell {
-  day_of_week: string;
-  day_index: number;
-  hour: number;
-  avg_speed_kmh: number;
-  avg_tti: number;
-  congestion_pct: number;
-  observations: number;
-}
 
 export interface AccidentsSummary {
   period: string;

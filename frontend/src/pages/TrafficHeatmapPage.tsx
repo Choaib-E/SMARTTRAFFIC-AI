@@ -378,25 +378,28 @@ export const TrafficHeatmapPage: React.FC<TrafficHeatmapPageProps> = ({ flow }) 
               {heatmapCells
                 .filter((c) => c.day_index === selectedDayIdx)
                 .sort((a, b) => a.hour - b.hour)
-                .map((c) => (
-                  <button
-                    key={c.hour}
-                    type="button"
-                    onClick={() => setHour(c.hour)}
-                    title={`${c.day_name} ${c.hour}h — TTI ${c.avg_tti.toFixed(2)}x`}
-                    className={`h-5 w-4 rounded-sm transition-transform hover:scale-125 ${
-                      c.hour === hour ? 'ring-2 ring-white' : ''
-                    } ${
-                      c.congestion_level === 'CRITICAL'
-                        ? 'bg-rose-500'
-                        : c.congestion_level === 'HEAVY'
-                        ? 'bg-orange-500'
-                        : c.congestion_level === 'MODERATE'
-                        ? 'bg-amber-400'
-                        : 'bg-emerald-500'
-                    }`}
-                  />
-                ))}
+                .map((c) => {
+                  const ttiVal = c.avg_tti ?? 2.5;
+                  const cellBg =
+                    ttiVal >= 3.3
+                      ? 'bg-rose-500'
+                      : ttiVal >= 2.7
+                      ? 'bg-orange-500'
+                      : ttiVal >= 2.1
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-500';
+                  return (
+                    <button
+                      key={c.hour}
+                      type="button"
+                      onClick={() => setHour(c.hour)}
+                      title={`${c.day_name || DAYS[c.day_index]} ${c.hour}h — TTI ${ttiVal.toFixed(2)}x (${c.avg_speed_kmh} km/h)`}
+                      className={`h-5 w-4 rounded-sm transition-transform hover:scale-125 ${
+                        c.hour === hour ? 'ring-2 ring-white' : ''
+                      } ${cellBg}`}
+                    />
+                  );
+                })}
             </div>
           </div>
         )}
