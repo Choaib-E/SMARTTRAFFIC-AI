@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  AlertTriangle,
   Box,
   BrainCircuit,
   Camera,
@@ -24,20 +23,17 @@ import {
   CitizenReportItem,
   IncidentItem,
   ParkingItem,
+  RoadGraphResponse,
   RoadRiskSegment,
   TrafficFlowResponse,
   TransitNetwork
 } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
-import {
-  projectToScene,
-  type TwinCameraTarget,
-  type TwinSelectionEvent,
-  type TwinVisualMode
-} from '../config/twinProjection';
+import type { TwinSelectionEvent, TwinVisualMode } from '../config/twinProjection';
+import type { MapCameraFocus, RealBasemapId, RealMapLayerToggles } from '../components/CasablancaRealMap';
 
-const CityDigitalTwin3D = lazy(() =>
-  import('../components/CityDigitalTwin3D').then((m) => ({ default: m.CityDigitalTwin3D }))
+const CasablancaRealMap = lazy(() =>
+  import('../components/CasablancaRealMap').then((m) => ({ default: m.CasablancaRealMap }))
 );
 
 interface DigitalTwinPageProps {
@@ -62,7 +58,7 @@ const MODE_DEFINITIONS: {
     Icon: Activity,
     legend: [
       { color: 'bg-emerald-400', text: 'Fluide' },
-      { color: 'bg-sky-400', text: 'Modéré' },
+      { color: 'bg-amber-400', text: 'Modéré' },
       { color: 'bg-orange-400', text: 'Dense' },
       { color: 'bg-rose-500', text: 'Critique / Fermé' }
     ]
@@ -73,9 +69,9 @@ const MODE_DEFINITIONS: {
     origin: 'HISTORICAL',
     Icon: Layers,
     legend: [
-      { color: 'bg-emerald-400', text: 'Faible densité' },
-      { color: 'bg-amber-400', text: 'Flux soutenu' },
-      { color: 'bg-rose-500', text: 'Saturation (>55%)' }
+      { color: 'bg-emerald-400', text: 'Faible' },
+      { color: 'bg-amber-400', text: 'Soutenue' },
+      { color: 'bg-rose-500', text: 'Saturée (>55%)' }
     ]
   },
   {
@@ -96,7 +92,7 @@ const MODE_DEFINITIONS: {
     origin: 'HISTORICAL',
     Icon: Flame,
     legend: [
-      { color: 'bg-emerald-400', text: '< 18% retard' },
+      { color: 'bg-emerald-400', text: '< 18%' },
       { color: 'bg-amber-400', text: '18–35%' },
       { color: 'bg-orange-500', text: '35–55%' },
       { color: 'bg-rose-500', text: '> 55%' }
@@ -120,19 +116,19 @@ const MODE_DEFINITIONS: {
     Icon: Wind,
     legend: [
       { color: 'bg-cyan-400', text: 'Bon / Correct' },
-      { color: 'bg-amber-400', text: 'Modéré / Trafic' },
-      { color: 'bg-rose-500', text: 'Élevé (>60 AQI)' }
+      { color: 'bg-amber-400', text: 'Modéré' },
+      { color: 'bg-rose-500', text: 'Dégradé (>60 AQI)' }
     ]
   },
   {
     id: 'public_transport',
-    label: 'Transport Public',
+    label: 'Tram / Bus',
     origin: 'SIMULATED',
     Icon: TrainFront,
     legend: [
       { color: 'bg-rose-500', text: 'Tramway T1–T4' },
       { color: 'bg-indigo-400', text: 'Busway BW1–BW2' },
-      { color: 'bg-slate-600', text: 'Voirie contexte' }
+      { color: 'bg-white', text: '154 Stations GTFS' }
     ]
   },
   {
@@ -147,7 +143,7 @@ const MODE_DEFINITIONS: {
   },
   {
     id: 'predicted_traffic',
-    label: 'Trafic Prédit IA',
+    label: 'Prédictions IA',
     origin: 'PREDICTED',
     Icon: BrainCircuit,
     legend: [
@@ -160,12 +156,12 @@ const MODE_DEFINITIONS: {
 ];
 
 const CAMERA_PRESETS = [
-  { id: 'all', label: 'Grand Casablanca', lat: 33.5731, lon: -7.5898, distance: 108 },
-  { id: 'center', label: 'Centre / Port', lat: 33.595, lon: -7.614, distance: 42 },
-  { id: 'maarif', label: 'Maârif / Twin', lat: 33.585, lon: -7.633, distance: 38 },
-  { id: 'anfa', label: 'Anfa Corniche', lat: 33.598, lon: -7.668, distance: 46 },
-  { id: 'maarouf', label: 'Sidi Maarouf', lat: 33.532, lon: -7.648, distance: 48 },
-  { id: 'ainsebaa', label: 'Aïn Sebaâ', lat: 33.611, lon: -7.535, distance: 46 }
+  { id: 'all', label: 'Grand Casablanca', lat: 33.5731, lon: -7.5898, zoom: 12.2 },
+  { id: 'center', label: 'Centre / Casa Port', lat: 33.595, lon: -7.614, zoom: 14.3 },
+  { id: 'maarif', label: 'Maârif / Twin', lat: 33.585, lon: -7.633, zoom: 14.5 },
+  { id: 'anfa', label: 'Anfa Corniche', lat: 33.596, lon: -7.668, zoom: 14.0 },
+  { id: 'maarouf', label: 'Sidi Maarouf', lat: 33.532, lon: -7.648, zoom: 13.8 },
+  { id: 'ainsebaa', label: 'Aïn Sebaâ', lat: 33.611, lon: -7.535, zoom: 13.8 }
 ];
 
 export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
@@ -176,30 +172,42 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
   setActiveTab
 }) => {
   const [mode, setMode] = useState<TwinVisualMode>('live_traffic');
-  const [viewDim, setViewDim] = useState<'3d' | '2d'>('3d');
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d'); // Carte géographique 2D par défaut
+  const [basemap, setBasemap] = useState<RealBasemapId>('dark_vector');
   const [isPlaying, setIsPlaying] = useState(true);
-  const [autoRotate, setAutoRotate] = useState(false);
   const [activePresetId, setActivePresetId] = useState('all');
   const [resetSignal, setResetSignal] = useState(0);
   const [selectedEntity, setSelectedEntity] = useState<TwinSelectionEvent | null>(null);
 
+  const [toggles, setToggles] = useState<RealMapLayerToggles>({
+    showTrafficFlow: true,
+    showVehicles: true,
+    showOsmGraph: true,
+    showRoundabouts: true,
+    showTransit: true,
+    showParkings: false,
+    showIncidents: true,
+    showBuildings3D: true
+  });
+
   const [parkings, setParkings] = useState<ParkingItem[]>([]);
   const [roadRisks, setRoadRisks] = useState<RoadRiskSegment[]>([]);
+  const [roadGraph, setRoadGraph] = useState<RoadGraphResponse | null>(null);
   const [airQuality, setAirQuality] = useState<AirQualityResponse | null>(null);
 
   useEffect(() => {
     api.getParkings().then((r) => setParkings(r.parkings || [])).catch(() => {});
     api.getAccidentRisk().then((r) => setRoadRisks(r.segments_risk || [])).catch(() => {});
+    api.getRoadGraph(400).then(setRoadGraph).catch(() => {});
     api.getAirQuality().then(setAirQuality).catch(() => {});
   }, []);
 
   const currentModeMeta = MODE_DEFINITIONS.find((m) => m.id === mode) || MODE_DEFINITIONS[0];
 
-  const cameraPreset: TwinCameraTarget | null = useMemo(() => {
+  const cameraFocus: MapCameraFocus | null = useMemo(() => {
     const p = CAMERA_PRESETS.find((x) => x.id === activePresetId);
     if (!p || p.id === 'all') return null;
-    const [x, z] = projectToScene(p.lat, p.lon);
-    return { x, z, distance: p.distance, label: p.label };
+    return { lat: p.lat, lon: p.lon, zoom: p.zoom, label: p.label };
   }, [activePresetId]);
 
   const effectiveOrigin =
@@ -214,24 +222,39 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
             <Box className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Jumeau Numérique 3D — Casablanca
+                Carte Géographique & Vue 3D — Casablanca
               </h1>
               <DataOriginBadge origin={effectiveOrigin} label={currentModeMeta.label} />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Géométrie OSM réelle • Véhicules animés sur corridors • Clic pour inspecter un axe ou carrefour
+              Vraies rues OSM, bâtiments extrudables en 3D, carrefours, tramways, parkings & flux animés sur polylignes GPS
             </p>
           </div>
         </div>
 
-        {/* Camera & Playback Controls */}
+        {/* Map View, Basemap & Playback Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={basemap}
+            onChange={(e) => setBasemap(e.target.value as RealBasemapId)}
+            aria-label="Style cartographique"
+            className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
+          >
+            <option value="dark_vector">Dark Vector + Bâtiments 3D</option>
+            <option value="voyager_vector">Rues Vector + Bâtiments 3D</option>
+            <option value="osm_raster">OpenStreetMap Standard</option>
+            <option value="satellite_raster">Satellite ESRI</option>
+          </select>
           <button
             type="button"
-            onClick={() => setViewDim((v) => (v === '3d' ? '2d' : '3d'))}
-            className="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-mono font-bold text-cyan-600 dark:text-cyan-300"
+            onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-mono font-bold ${
+              viewDim === '3d'
+                ? 'border-cyan-400 bg-cyan-500 text-slate-950'
+                : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300'
+            }`}
           >
             Vue {viewDim.toUpperCase()}
           </button>
@@ -241,18 +264,7 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5 text-amber-400" /> : <Play className="h-3.5 w-3.5 text-emerald-400" />}
-            <span>{isPlaying ? 'Pause' : 'Play'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAutoRotate((r) => !r)}
-            className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold ${
-              autoRotate
-                ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-500 dark:text-cyan-300'
-                : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-500'
-            }`}
-          >
-            Orbite
+            <span>{isPlaying ? 'Pause' : 'Animer'}</span>
           </button>
           <button
             type="button"
@@ -264,7 +276,7 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
             className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset</span>
+            <span>Recentrer</span>
           </button>
         </div>
       </div>
@@ -275,7 +287,11 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
           <button
             key={id}
             type="button"
-            onClick={() => setMode(id)}
+            onClick={() => {
+              setMode(id);
+              if (id === 'parking') setToggles((t) => ({ ...t, showParkings: true }));
+              if (id === 'public_transport') setToggles((t) => ({ ...t, showTransit: true }));
+            }}
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-all ${
               mode === id
                 ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_0_16px_rgba(0,240,255,0.28)]'
@@ -288,59 +304,91 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
         ))}
       </div>
 
-      {/* FULL-SCREEN 3D STAGE */}
-      <div className="relative rounded-3xl overflow-hidden border border-cyan-500/25 bg-[#050914] shadow-2xl h-[calc(100vh-250px)] min-h-[500px]">
+      {/* FULL-SCREEN REAL GEOGRAPHIC MAP STAGE */}
+      <div className="relative rounded-3xl overflow-hidden border border-cyan-500/25 bg-[#070d1c] shadow-2xl h-[calc(100vh-250px)] min-h-[500px]">
         <Suspense
           fallback={
             <div className="h-full w-full flex items-center justify-center text-cyan-300 text-xs font-mono">
-              Chargement moteur 3D WebGL Casablanca...
+              Chargement carte géographique réelle Casablanca...
             </div>
           }
         >
-          <CityDigitalTwin3D
+          <CasablancaRealMap
             segments={flow?.segments || []}
             incidents={incidents}
             citizenReports={citizenReports}
             transit={transit}
             parkings={parkings}
             roadRisks={roadRisks}
+            roadGraph={roadGraph}
             airQualityAqi={airQuality?.european_aqi}
             mode={mode}
+            basemap={basemap}
             viewDimension={viewDim}
-            cameraPreset={cameraPreset}
+            cameraFocus={cameraFocus}
             resetSignal={resetSignal}
             isPlaying={isPlaying}
-            autoRotate={autoRotate}
+            layerToggles={toggles}
             heightClass="h-full rounded-none"
             onSelectEntity={setSelectedEntity}
           />
         </Suspense>
 
-        {/* Camera Focus Zones Bar (Top Left) */}
-        <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1 max-w-[75%]">
-          <span className="inline-flex items-center gap-1 rounded-lg bg-[#050914]/85 border border-white/10 px-2 py-1 text-[10px] font-bold text-cyan-300">
-            <Camera className="h-3 w-3" />
-            Focus :
-          </span>
-          {CAMERA_PRESETS.map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              onClick={() => setActivePresetId(z.id)}
-              className={`rounded-lg px-2 py-1 text-[10px] font-bold backdrop-blur-md transition-all ${
-                activePresetId === z.id
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'bg-[#050914]/80 text-slate-300 border border-white/10 hover:bg-white/15'
-              }`}
-            >
-              {z.label}
-            </button>
-          ))}
+        {/* Camera Focus Zones Bar + Quick Layer Toggles (Top Left) */}
+        <div className="absolute top-3 left-3 z-20 space-y-1.5 max-w-[78%]">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#050914]/88 border border-white/10 px-2 py-1 text-[10px] font-bold text-cyan-300">
+              <Camera className="h-3 w-3" />
+              Quartiers :
+            </span>
+            {CAMERA_PRESETS.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => setActivePresetId(z.id)}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold backdrop-blur-md transition-all ${
+                  activePresetId === z.id
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'bg-[#050914]/82 text-slate-200 border border-white/10 hover:bg-white/15'
+                }`}
+              >
+                {z.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Toggleable Map Data Layers */}
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                { key: 'showTrafficFlow', label: 'Axes Trafic' },
+                { key: 'showVehicles', label: 'Véhicules' },
+                { key: 'showRoundabouts', label: 'Carrefours OSM' },
+                { key: 'showTransit', label: 'Tram/Bus' },
+                { key: 'showParkings', label: 'Parkings' },
+                { key: 'showBuildings3D', label: 'Bâtiments 3D' }
+              ] as { key: keyof RealMapLayerToggles; label: string }[]
+            ).map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setToggles((prev) => ({ ...prev, [key]: !prev[key] }))}
+                className={`rounded-lg px-2 py-0.5 text-[10px] font-bold border backdrop-blur-md transition-all ${
+                  toggles[key]
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                    : 'bg-[#050914]/75 border-white/10 text-slate-400'
+                }`}
+              >
+                {toggles[key] ? '✓ ' : ''}
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Dynamic Legend Overlay (Bottom Left) */}
-        <div className="absolute bottom-3 left-3 z-20 rounded-xl border border-white/15 bg-[#050914]/85 backdrop-blur-xl px-3 py-2 text-[11px] text-slate-200">
-          <div className="font-extrabold text-[10px] uppercase tracking-wider text-cyan-300 mb-1.5">
+        <div className="absolute bottom-8 left-3 z-20 rounded-xl border border-white/15 bg-[#050914]/88 backdrop-blur-xl px-3 py-2 text-[11px] text-slate-200">
+          <div className="font-extrabold text-[10px] uppercase tracking-wider text-cyan-300 mb-1">
             Légende · {currentModeMeta.label}
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -353,7 +401,7 @@ export const DigitalTwinPage: React.FC<DigitalTwinPageProps> = ({
           </div>
         </div>
 
-        {/* Selected Entity HUD Inspector (Bottom Right / Top Right on Desktop) */}
+        {/* Selected Entity HUD Inspector */}
         {selectedEntity && (
           <div className="absolute bottom-3 right-3 sm:top-3 sm:bottom-auto z-20 w-72 sm:w-80">
             <HudPanel

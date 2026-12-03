@@ -37,7 +37,8 @@ import {
   EmergencyRouteResponse,
   HistoricalExplorerResponse,
   CityComparisonResponse,
-  InfraArchitectureResponse
+  InfraArchitectureResponse,
+  RoadGraphResponse
 } from '../types';
 
 const API_BASE = '/api';
@@ -496,6 +497,12 @@ export const api = {
   async getInfraArchitecture(): Promise<InfraArchitectureResponse> {
     const res = await fetch(`${API_BASE}/smart-city/infra-architecture`);
     if (!res.ok) throw new Error('Erreur état architecture infra');
+    return res.json();
+  },
+
+  async getRoadGraph(limit = 350): Promise<RoadGraphResponse> {
+    const res = await fetch(`${API_BASE}/smart-city/road-graph?limit=${limit}`);
+    if (!res.ok) throw new Error('Erreur récupération graphe routier OSM');
     return res.json();
   }
 };

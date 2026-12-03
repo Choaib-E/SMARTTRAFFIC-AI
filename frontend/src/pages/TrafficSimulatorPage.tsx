@@ -22,12 +22,12 @@ import {
   Tooltip,
   CartesianGrid
 } from 'recharts';
-import { TrafficFlowResponse, TrafficSegment } from '../types';
+import type { RoadGraphResponse, TrafficFlowResponse, TrafficSegment } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
 import { api } from '../services/api';
 
-const CityDigitalTwin3D = lazy(() =>
-  import('../components/CityDigitalTwin3D').then((m) => ({ default: m.CityDigitalTwin3D }))
+const CasablancaRealMap = lazy(() =>
+  import('../components/CasablancaRealMap').then((m) => ({ default: m.CasablancaRealMap }))
 );
 
 interface TrafficSimulatorPageProps {
@@ -167,7 +167,13 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
   const [isPlaying, setIsPlaying] = useState(true);
   const [simSpeed, setSimSpeed] = useState<1 | 2 | 4>(1);
   const [elapsedMin, setElapsedMin] = useState(18);
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
+  const [roadGraph, setRoadGraph] = useState<RoadGraphResponse | null>(null);
   const [backendWhatIfSummary, setBackendWhatIfSummary] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.getRoadGraph(350).then(setRoadGraph).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (baseSegments.length > 0 && !baseSegments.some((s) => s.road_name === targetRoadName)) {
@@ -339,20 +345,30 @@ export const TrafficSimulatorPage: React.FC<TrafficSimulatorPageProps> = ({ flow
             <Suspense
               fallback={
                 <div className="h-full w-full flex items-center justify-center text-amber-300 text-xs font-mono">
-                  Initialisation du simulateur 3D...
+                  Initialisation de la carte de simulation géographique...
                 </div>
               }
             >
-              <CityDigitalTwin3D
+              <CasablancaRealMap
                 segments={simResult.segments}
+                roadGraph={roadGraph}
                 detourPolylines={simResult.detours}
                 mode="congestion"
-                viewDimension="3d"
+                viewDimension={viewDim}
                 isPlaying={isPlaying}
                 speedMultiplier={simSpeed}
+                layerToggles={{ showTrafficFlow: true, showVehicles: true, showRoundabouts: true, showOsmGraph: true }}
                 heightClass="h-full rounded-none"
               />
             </Suspense>
+
+            <button
+              type="button"
+              onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+              className="absolute top-3 right-3 z-20 rounded-xl border border-amber-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-amber-300"
+            >
+              Vue {viewDim.toUpperCase()}
+            </button>
 
             {/* Floating Live Simulation Comparison Overlay */}
             <div className="absolute top-3 left-3 right-3 flex flex-wrap justify-between gap-2 pointer-events-none">

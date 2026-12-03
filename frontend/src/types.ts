@@ -863,5 +863,32 @@ export interface InfraArchitectureResponse {
   };
 }
 
+export interface RoadGraphEdgeItem {
+  way_id?: number;
+  name: string;
+  highway: string;
+  maxspeed?: number | null;
+  length_m?: number;
+  roundabout: boolean;
+  coordinates: [number, number][];
+}
+
+export interface RoadGraphRoundaboutItem {
+  id: number;
+  name: string;
+  lat: number;
+  lon: number;
+  highway: string;
+}
+
+export interface RoadGraphResponse {
+  source: string;
+  nodes_count: number;
+  edges_count: number;
+  roundabouts_count: number;
+  edges: RoadGraphEdgeItem[];
+  roundabouts: RoadGraphRoundaboutItem[];
+}
+
 
 

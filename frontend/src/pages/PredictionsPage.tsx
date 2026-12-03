@@ -34,8 +34,8 @@ import {
 import { useGeolocation } from '../context/GeolocationContext';
 import { DataOriginBadge, HudPanel } from '../components/ui';
 
-const CityDigitalTwin3D = lazy(() =>
-  import('../components/CityDigitalTwin3D').then((m) => ({ default: m.CityDigitalTwin3D }))
+const CasablancaRealMap = lazy(() =>
+  import('../components/CasablancaRealMap').then((m) => ({ default: m.CasablancaRealMap }))
 );
 
 const CASABLANCA_COMMUNES = [
@@ -74,6 +74,7 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
   const [metrics, setMetrics] = useState<MLMetrics | null>(null);
   const [shapGlobal, setShapGlobal] = useState<ShapSummaryResponse | null>(null);
   const [selectedCorridor, setSelectedCorridor] = useState<string>('ALL');
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d');
 
   const runPrediction = async (customOrig?: string, customHour?: number) => {
     setLoading(true);
@@ -240,11 +241,11 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
       {/* Animated 3D Prediction Propagation Map + Floating Result HUD */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border border-violet-500/25 bg-[#050914] shadow-2xl h-[430px] sm:h-[490px]">
-          <Suspense fallback={<div className="h-full flex items-center justify-center text-violet-300 text-xs font-mono">Chargement carte prédictive 3D...</div>}>
-            <CityDigitalTwin3D
+          <Suspense fallback={<div className="h-full flex items-center justify-center text-violet-300 text-xs font-mono">Chargement carte prédictive Casablanca...</div>}>
+            <CasablancaRealMap
               segments={predictedSegments}
               mode="predicted_traffic"
-              viewDimension="3d"
+              viewDimension={viewDim}
               isPlaying
               heightClass="h-full rounded-none"
               onSelectEntity={(sel) => {
@@ -252,6 +253,13 @@ export const PredictionsPage: React.FC<PredictionsPageProps> = ({ flow }) => {
               }}
             />
           </Suspense>
+          <button
+            type="button"
+            onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+            className="absolute top-3 right-3 z-20 rounded-xl border border-violet-400/40 bg-[#050914]/90 px-2.5 py-1 text-[11px] font-mono font-bold text-violet-300"
+          >
+            Vue {viewDim.toUpperCase()}
+          </button>
 
           {/* Prediction Result HUD */}
           {result && (

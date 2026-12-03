@@ -8,8 +8,8 @@ import {
   Flame,
   Gauge,
   Layers,
+  Map as MapIcon,
   Navigation,
-  RotateCcw,
   Sliders,
   Sparkles,
   TrainFront,
@@ -21,6 +21,7 @@ import {
   CitizenReportItem,
   IncidentItem,
   ParkingItem,
+  RoadGraphResponse,
   TrafficAnomalyItem,
   TrafficFlowResponse,
   TransitNetwork,
@@ -29,9 +30,10 @@ import {
 import { DataOriginBadge, FloatingHudReveal, HudPanel } from '../components/ui';
 import { api } from '../services/api';
 import type { TwinSelectionEvent, TwinVisualMode } from '../config/twinProjection';
+import type { RealBasemapId } from '../components/CasablancaRealMap';
 
-const CityDigitalTwin3D = lazy(() =>
-  import('../components/CityDigitalTwin3D').then((m) => ({ default: m.CityDigitalTwin3D }))
+const CasablancaRealMap = lazy(() =>
+  import('../components/CasablancaRealMap').then((m) => ({ default: m.CasablancaRealMap }))
 );
 
 interface DashboardPageProps {
@@ -57,15 +59,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onOpenReportModal
 }) => {
   const [heroMode, setHeroMode] = useState<TwinVisualMode>('live_traffic');
-  const [viewDim, setViewDim] = useState<'3d' | '2d'>('3d');
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [viewDim, setViewDim] = useState<'2d' | '3d'>('2d'); // Carte géographique réelle 2D par défaut
+  const [basemap, setBasemap] = useState<RealBasemapId>('dark_vector');
   const [selectedEntity, setSelectedEntity] = useState<TwinSelectionEvent | null>(null);
   const [parkings, setParkings] = useState<ParkingItem[]>([]);
+  const [roadGraph, setRoadGraph] = useState<RoadGraphResponse | null>(null);
   const [airQuality, setAirQuality] = useState<AirQualityResponse | null>(null);
   const [peakSpeed, setPeakSpeed] = useState<number | null>(null);
 
   useEffect(() => {
     api.getParkings().then((r) => setParkings(r.parkings || [])).catch(() => {});
+    api.getRoadGraph(300).then(setRoadGraph).catch(() => {});
     api.getAirQuality().then(setAirQuality).catch(() => {});
     api
       .predictTraffic({ commune_orig: 'El Maarif', commune_dest: 'Anfa', hour: 18, day_of_week: 'friday' })
@@ -83,10 +87,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-4 pb-24 md:pb-6">
-      {/* FULL-SCREEN IMMERSIVE CASABLANCA 3D HERO */}
-      <div className="relative rounded-3xl overflow-hidden border border-slate-200/80 dark:border-cyan-500/25 bg-[#050914] shadow-2xl">
+      {/* HERO CARTOGRAPHIQUE RÉEL DE CASABLANCA (2D DÉFAUT + BASCULE 3D BÂTIMENTS OSM) */}
+      <div className="relative rounded-3xl overflow-hidden border border-slate-200/80 dark:border-cyan-500/25 bg-[#070d1c] shadow-2xl">
         {/* Top Ambient Command Bar */}
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-gradient-to-b from-[#050914]/95 via-[#050914]/75 to-transparent border-b border-white/10">
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-gradient-to-b from-[#070d1c]/95 via-[#070d1c]/80 to-transparent border-b border-white/10">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 shadow-[0_0_16px_rgba(0,240,255,0.25)]">
               <Compass className="h-4 w-4" />
@@ -98,11 +102,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <div className="flex items-center gap-2 mt-0.5">
                 <DataOriginBadge
                   origin={isLiveFlow ? 'REAL' : 'HISTORICAL'}
-                  label={isLiveFlow ? 'Flux TomTom Live' : 'Calibrage Waze 73.9k + OSM'}
+                  label={isLiveFlow ? 'Flux TomTom Live' : 'Waze 73.9k + OSM Casablanca'}
                   compact
                 />
                 <span className="hidden sm:inline text-[11px] font-mono text-slate-400">
-                  {segments.length} corridors · {transit?.total_stations || 154} stations GTFS · {parkings.length} parkings
+                  {segments.length} axes · {transit?.total_stations || 154} stations · {parkings.length} parkings · {roadGraph?.roundabouts_count || 835} carrefours
                 </span>
               </div>
             </div>
@@ -132,52 +136,55 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </button>
             ))}
 
-            <button
-              type="button"
-              onClick={() => setViewDim((v) => (v === '3d' ? '2d' : '3d'))}
-              className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 py-1.5 text-[11px] font-mono font-bold text-cyan-300"
+            <select
+              value={basemap}
+              onChange={(e) => setBasemap(e.target.value as RealBasemapId)}
+              aria-label="Fond de carte Casablanca"
+              className="rounded-xl bg-white/10 border border-white/15 px-2 py-1.5 text-[11px] font-bold text-slate-100"
             >
-              {viewDim.toUpperCase()}
-            </button>
+              <option value="dark_vector" className="bg-slate-900">Carte Sombre 3D</option>
+              <option value="voyager_vector" className="bg-slate-900">Carte Rues 3D</option>
+              <option value="osm_raster" className="bg-slate-900">OpenStreetMap</option>
+              <option value="satellite_raster" className="bg-slate-900">Satellite ESRI</option>
+            </select>
+
             <button
               type="button"
-              onClick={() => setAutoRotate((r) => !r)}
-              title="Rotation automatique caméra"
-              className={`rounded-xl border px-2 py-1.5 text-[11px] font-bold ${
-                autoRotate
-                  ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-300'
-                  : 'bg-white/5 border-white/10 text-slate-400'
+              onClick={() => setViewDim((v) => (v === '2d' ? '3d' : '2d'))}
+              className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-mono font-bold transition-all ${
+                viewDim === '3d'
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                  : 'bg-white/10 border-white/15 text-cyan-300'
               }`}
+              title="Basculer entre carte 2D et vue 3D inclinée avec bâtiments OSM"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              Vue {viewDim.toUpperCase()}
             </button>
           </div>
         </div>
 
-        {/* Interactive 3D WebGL City Viewport */}
-        <div className="relative h-[520px] sm:h-[600px] lg:h-[660px] w-full">
+        {/* Interactive Real Geographic Casablanca Map */}
+        <div className="relative h-[530px] sm:h-[610px] lg:h-[660px] w-full">
           <Suspense
             fallback={
-              <div className="h-full w-full flex items-center justify-center bg-[#050914] text-cyan-300 text-xs font-mono">
-                Initialisation du Jumeau Numérique 3D Casablanca...
+              <div className="h-full w-full flex items-center justify-center bg-[#070d1c] text-cyan-300 text-xs font-mono">
+                Chargement de la carte géographique de Casablanca...
               </div>
             }
           >
-            <CityDigitalTwin3D
+            <CasablancaRealMap
               segments={segments}
               incidents={incidents}
               citizenReports={citizenReports}
               transit={transit}
               parkings={parkings}
+              roadGraph={roadGraph}
               airQualityAqi={airQuality?.european_aqi}
               mode={heroMode}
+              basemap={basemap}
               viewDimension={viewDim}
-              autoRotate={autoRotate}
               heightClass="h-full rounded-none"
-              onSelectEntity={(sel) => {
-                setSelectedEntity(sel);
-                if (sel) setAutoRotate(false);
-              }}
+              onSelectEntity={setSelectedEntity}
             />
           </Suspense>
 
@@ -253,7 +260,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </FloatingHudReveal>
 
           {/* FLOATING HUD 3 — BOTTOM LEFT: AI Forecast Pulse */}
-          <FloatingHudReveal delay={0.18} className="hidden md:block absolute bottom-4 left-4 z-20 w-64">
+          <FloatingHudReveal delay={0.18} className="hidden md:block absolute bottom-10 left-4 z-20 w-64">
             <HudPanel
               title="Prédiction IA (18h Pic)"
               accent="purple"
@@ -280,17 +287,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </HudPanel>
           </FloatingHudReveal>
 
-          {/* FLOATING HUD 4 — BOTTOM RIGHT: Selected Corridor / Incident Inspector */}
-          <FloatingHudReveal delay={0.22} className="absolute bottom-3 left-3 right-3 md:left-auto md:bottom-4 md:right-4 z-20 md:w-80">
+          {/* FLOATING HUD 4 — BOTTOM RIGHT: Selected Corridor / Incident / Parking Inspector */}
+          <FloatingHudReveal delay={0.22} className="absolute bottom-3 left-3 right-3 md:left-auto md:bottom-10 md:right-14 z-20 md:w-80">
             <HudPanel
               title={selectedEntity ? selectedEntity.title : focusSegment ? focusSegment.road_name : 'Inspecteur Urbain'}
               subtitle={
                 selectedEntity?.subtitle ||
-                (focusSegment ? 'Cliquez sur une artère ou un parking dans la scène 3D' : 'Sélection interactive')
+                (focusSegment ? 'Cliquez sur une rue, parking ou rond-point sur la carte' : 'Sélection interactive')
               }
               accent="blue"
             >
-              {focusSegment ? (
+              {selectedEntity?.metrics ? (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-1.5 text-center">
+                    {Object.entries(selectedEntity.metrics).map(([k, v]) => (
+                      <div key={k} className="rounded-lg bg-slate-100/80 dark:bg-white/5 p-1.5">
+                        <div className="text-[9px] uppercase text-slate-400">{k}</div>
+                        <div className="text-[11px] font-black font-mono text-cyan-600 dark:text-cyan-300">{v}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('digitaltwin')}
+                      className="flex-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white py-1.5 text-[11px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <Box className="h-3.5 w-3.5" />
+                      <span>Carte 2D/3D Complète</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('simulator')}
+                      className="flex-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-white py-1.5 text-[11px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <Sliders className="h-3.5 w-3.5" />
+                      <span>Simuler</span>
+                    </button>
+                  </div>
+                </div>
+              ) : focusSegment ? (
                 <div className="space-y-2.5">
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-lg bg-slate-100/80 dark:bg-white/5 p-1.5">
@@ -316,8 +352,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       onClick={() => setActiveTab('digitaltwin')}
                       className="flex-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-white py-1.5 text-[11px] font-bold flex items-center justify-center gap-1"
                     >
-                      <Box className="h-3.5 w-3.5" />
-                      <span>Jumeau 3D Complet</span>
+                      <MapIcon className="h-3.5 w-3.5" />
+                      <span>Carte 2D/3D Complète</span>
                     </button>
                     <button
                       type="button"
@@ -330,27 +366,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-400">Chargement de la géométrie routière...</p>
+                <p className="text-[11px] text-slate-400">Chargement de la géométrie routière OSM...</p>
               )}
             </HudPanel>
           </FloatingHudReveal>
         </div>
       </div>
 
-      {/* MOBILE COMPACT TELEMETRY STRIP + VISUAL LAUNCHPAD */}
+      {/* VISUAL LAUNCHPAD STRIP */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {[
           {
             id: 'digitaltwin',
-            label: 'Jumeau 3D',
-            sub: '9 modes temps réel',
+            label: 'Carte Interactive 2D/3D',
+            sub: '9 couches · Bâtiments OSM',
             Icon: Box,
             color: 'from-cyan-500/20 to-blue-600/10 border-cyan-500/30 text-cyan-400'
           },
           {
             id: 'simulator',
-            label: 'Simulateur',
-            sub: '8 scénarios & flux',
+            label: 'Simulateur Réseau',
+            sub: '8 scénarios · Délestages',
             Icon: Sliders,
             color: 'from-amber-500/20 to-orange-600/10 border-amber-500/30 text-amber-400'
           },

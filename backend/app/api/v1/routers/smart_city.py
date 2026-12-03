@@ -400,3 +400,51 @@ async def get_infra_architecture_status():
         },
         "road_graph_osm": graph_stats
     }
+
+
+@router.get("/road-graph")
+async def get_casablanca_road_graph(limit: int = Query(350, ge=50, le=1000)):
+    """Extrait simplifié du graphe routier OSM réel de Casablanca (arêtes nommées + ronds-points/intersections)."""
+    if not ROAD_GRAPH_JSON.exists():
+        return {"nodes_count": 0, "edges_count": 0, "edges": [], "roundabouts": []}
+    with open(ROAD_GRAPH_JSON, "r", encoding="utf-8") as f:
+        g = json.load(f)
+
+    nodes_map = {n["id"]: (n["lat"], n["lon"]) for n in g.get("nodes", [])}
+    edges_out = []
+    roundabouts_seen = set()
+    roundabouts_out = []
+
+    for e in g.get("edges", []):
+        u_pt = nodes_map.get(e.get("u"))
+        v_pt = nodes_map.get(e.get("v"))
+        if not u_pt or not v_pt:
+            continue
+        if e.get("roundabout") and e.get("u") not in roundabouts_seen and len(roundabouts_out) < 180:
+            roundabouts_seen.add(e.get("u"))
+            roundabouts_out.append({
+                "id": e.get("u"),
+                "name": e.get("name") or "Rond-point / Carrefour OSM",
+                "lat": u_pt[0],
+                "lon": u_pt[1],
+                "highway": e.get("highway") or "junction"
+            })
+        if len(edges_out) < limit and (e.get("name") or e.get("highway") in ("motorway", "trunk", "primary", "secondary")):
+            edges_out.append({
+                "way_id": e.get("way_id"),
+                "name": e.get("name") or f"Axe {e.get('highway', 'osm')}",
+                "highway": e.get("highway") or "road",
+                "maxspeed": e.get("maxspeed"),
+                "length_m": e.get("length_m"),
+                "roundabout": bool(e.get("roundabout")),
+                "coordinates": [[u_pt[0], u_pt[1]], [v_pt[0], v_pt[1]]]
+            })
+
+    return {
+        "source": g.get("source", "OpenStreetMap PBF"),
+        "nodes_count": g.get("nodes_count", 0),
+        "edges_count": g.get("edges_count", 0),
+        "roundabouts_count": g.get("roundabouts_count", 0),
+        "edges": edges_out,
+        "roundabouts": roundabouts_out
+    }

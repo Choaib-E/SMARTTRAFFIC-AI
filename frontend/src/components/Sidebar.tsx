@@ -36,8 +36,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCommandPalette
 }) => {
   const navItems = [
-    { id: 'dashboard', label: 'Vue Contrôle 3D', icon: Activity, badge: 'LIVE', badgeColor: 'emerald' },
-    { id: 'digitaltwin', label: 'Jumeau 3D', icon: Box, badge: '3D', badgeColor: 'sky' },
+    { id: 'dashboard', label: 'Vue Contrôle', icon: Activity, badge: 'LIVE', badgeColor: 'emerald' },
+    { id: 'digitaltwin', label: 'Carte 2D / 3D', icon: Box, badge: 'OSM', badgeColor: 'sky' },
     { id: 'simulator', label: 'Simulateur', icon: Sliders, badge: 'SIM', badgeColor: 'amber' },
     { id: 'heatmap', label: 'Heatmap 24h', icon: Flame, badge: '7×24', badgeColor: 'rose' },
     { id: 'predictions', label: 'IA & SHAP', icon: BrainCircuit, badge: 'R² 87%', badgeColor: 'sky' },

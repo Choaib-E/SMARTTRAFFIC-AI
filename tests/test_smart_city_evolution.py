@@ -110,3 +110,10 @@ def test_emergency_route_explorer_cities_and_infra():
     inf = inf_res.json()
     assert len(inf["medallion_hdfs"]["zones"]) == 7
     assert inf["road_graph_osm"]["nodes_count"] > 1000
+
+    rg_res = client.get("/api/smart-city/road-graph?limit=200")
+    assert rg_res.status_code == 200
+    rg = rg_res.json()
+    assert rg["nodes_count"] >= 1000
+    assert len(rg["edges"]) >= 50
+    assert len(rg["roundabouts"]) >= 20

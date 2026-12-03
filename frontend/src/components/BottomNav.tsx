@@ -40,7 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   const mainNavItems = [
     { id: 'dashboard', label: 'Contrôle', icon: Activity },
-    { id: 'digitaltwin', label: 'Jumeau 3D', icon: Box },
+    { id: 'digitaltwin', label: 'Carte 3D', icon: Box },
     { id: 'simulator', label: 'Simuler', icon: Sliders },
     { id: 'routes', label: 'Trajets', icon: Navigation },
   ];
