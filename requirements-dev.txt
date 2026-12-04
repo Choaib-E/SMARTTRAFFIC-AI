@@ -1,0 +1,5 @@
+-r backend/requirements.txt
+xgboost>=2.0.0
+osmium>=4.0.0
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

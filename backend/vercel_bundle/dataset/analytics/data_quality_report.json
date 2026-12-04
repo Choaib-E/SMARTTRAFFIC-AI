@@ -1,0 +1,178 @@
+{
+  "generated_at": "2026-12-04T09:31:20.160488+00:00",
+  "overall_status": "PASSED",
+  "quality_score_pct": 100.0,
+  "total_checks": 15,
+  "total_passed": 15,
+  "suites": [
+    {
+      "dataset_id": "waze_casablanca_processed",
+      "rows": 73920,
+      "columns": [
+        "trajectory_id",
+        "day_index",
+        "hour",
+        "commune_orig",
+        "commune_dest",
+        "distance_km",
+        "travel_time_min",
+        "speed_kmh",
+        "free_flow_time_min",
+        "tti",
+        "congestion_level",
+        "is_weekend",
+        "source_type",
+        "day_of_week"
+      ],
+      "checks": [
+        {
+          "expectation": "expect_table_row_count_equals_73920",
+          "passed": true,
+          "detail": "73920 observations détectées (attendu: 73 920)"
+        },
+        {
+          "expectation": "expect_no_null_critical_columns",
+          "passed": true,
+          "detail": "0 valeur nulle sur les colonnes critiques"
+        },
+        {
+          "expectation": "expect_hour_between_0_and_23",
+          "passed": true,
+          "detail": "Plage horaire [0..23]"
+        },
+        {
+          "expectation": "expect_physical_speed_bounds",
+          "passed": true,
+          "detail": "Vitesse [7.8..90.0] km/h"
+        },
+        {
+          "expectation": "expect_22_unique_communes",
+          "passed": true,
+          "detail": "22 communes uniques"
+        },
+        {
+          "expectation": "expect_no_dirty_header_commune",
+          "passed": true,
+          "detail": "Aucune ligne d'en-tête résiduelle ('COMMUNE')"
+        }
+      ],
+      "passed_count": 6,
+      "total_checks": 6
+    },
+    {
+      "dataset_id": "communes_metadata",
+      "rows": 22,
+      "columns": [
+        "Commune",
+        "latitude",
+        "longitude",
+        "subpoints_count",
+        "Unnamed: 0",
+        "ZIP code",
+        "Population size",
+        "Household",
+        "Density",
+        "Tram-Station",
+        "Bus-Station",
+        "N° of Primary roads",
+        "N° of Secondery roads",
+        "N° of Highways",
+        "Region area (m²)",
+        "Parking area (m²)",
+        "Industrial area  (m²)",
+        "Parks area  (m²)",
+        "Residential area (m²)",
+        "University/ Institution area (m²)",
+        "Number of Commercial Buildings"
+      ],
+      "checks": [
+        {
+          "expectation": "expect_22_communes_metadata",
+          "passed": true,
+          "detail": "22 communes"
+        },
+        {
+          "expectation": "expect_geo_bounds_casablanca",
+          "passed": true,
+          "detail": "Toutes les coordonnées dans la bbox Grand Casablanca"
+        },
+        {
+          "expectation": "expect_no_duplicate_communes",
+          "passed": true,
+          "detail": "Zéro doublon de commune"
+        }
+      ],
+      "passed_count": 3,
+      "total_checks": 3
+    },
+    {
+      "dataset_id": "weather_casablanca_2024",
+      "rows": 8784,
+      "columns": [
+        "timestamp_str",
+        "temperature_c",
+        "humidity_pct",
+        "precipitation_mm",
+        "wind_speed_kmh",
+        "datetime",
+        "year",
+        "month",
+        "day",
+        "hour",
+        "day_of_week",
+        "day_index",
+        "is_weekend",
+        "source_type"
+      ],
+      "checks": [
+        {
+          "expectation": "expect_8784_leap_year_hours",
+          "passed": true,
+          "detail": "8784 heures (année bissextile 2024)"
+        },
+        {
+          "expectation": "expect_zero_missing_weather",
+          "passed": true,
+          "detail": "0 valeur manquante"
+        },
+        {
+          "expectation": "expect_realistic_temp_casablanca",
+          "passed": true,
+          "detail": "Temp [5.0..35.0] °C"
+        }
+      ],
+      "passed_count": 3,
+      "total_checks": 3
+    },
+    {
+      "dataset_id": "casatransport_gtfs",
+      "rows": 154,
+      "columns": [
+        "stop_id",
+        "stop_name",
+        "stop_lat",
+        "stop_lon",
+        "source_type"
+      ],
+      "checks": [
+        {
+          "expectation": "expect_154_gtfs_stops",
+          "passed": true,
+          "detail": "154 stations"
+        },
+        {
+          "expectation": "expect_6_gtfs_lines",
+          "passed": true,
+          "detail": "6 lignes (T1-T4, BW1-BW2)"
+        },
+        {
+          "expectation": "expect_valid_gtfs_coords",
+          "passed": true,
+          "detail": "Coordonnées stations valides dans Casablanca"
+        }
+      ],
+      "passed_count": 3,
+      "total_checks": 3
+    }
+  ]
+}

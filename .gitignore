@@ -70,6 +70,10 @@ machine_learning/models/*
 !machine_learning/models/traffic_model.joblib
 *.joblib
 !machine_learning/models/traffic_model.joblib
+!backend/vercel_bundle/**
+!backend/vercel_bundle/**/*.parquet
+!backend/vercel_bundle/**/*.joblib
+!backend/vercel_bundle/**/*.xlsx
 *.pkl
 *.pickle
 *.onnx

@@ -1,0 +1,318 @@
+{
+  "q1_commune_volume": [
+    {
+      "commune_orig": "Ahl Laghlam",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 27.21,
+      "tti_moyen": 1.74
+    },
+    {
+      "commune_orig": "Ain Chock",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 29.3,
+      "tti_moyen": 2.16
+    },
+    {
+      "commune_orig": "Ain Sebaa",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 28.99,
+      "tti_moyen": 3.74
+    },
+    {
+      "commune_orig": "Al Fida",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 21.55,
+      "tti_moyen": 3.59
+    },
+    {
+      "commune_orig": "Al Idrissia",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 23.92,
+      "tti_moyen": 2.32
+    },
+    {
+      "commune_orig": "Anfa",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 33.47,
+      "tti_moyen": 2.87
+    },
+    {
+      "commune_orig": "Assoukhour Assawda",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 22.93,
+      "tti_moyen": 3.04
+    },
+    {
+      "commune_orig": "Ben Msick",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 22.24,
+      "tti_moyen": 2.28
+    },
+    {
+      "commune_orig": "Bou Chentouf",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 26.46,
+      "tti_moyen": 2.45
+    },
+    {
+      "commune_orig": "Echchallalate",
+      "total_observations": 6720,
+      "vitesse_moyenne_kmh": 42.54,
+      "tti_moyen": 2.7
+    }
+  ],
+  "q2_hourly_barometer": [
+    {
+      "hour": 0,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 28.29,
+      "tti_moyen": 2.73
+    },
+    {
+      "hour": 1,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 28.11,
+      "tti_moyen": 2.76
+    },
+    {
+      "hour": 2,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.84,
+      "tti_moyen": 2.78
+    },
+    {
+      "hour": 3,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.43,
+      "tti_moyen": 2.82
+    },
+    {
+      "hour": 4,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.28,
+      "tti_moyen": 2.83
+    },
+    {
+      "hour": 5,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.37,
+      "tti_moyen": 2.82
+    },
+    {
+      "hour": 6,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.42,
+      "tti_moyen": 2.83
+    },
+    {
+      "hour": 7,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.67,
+      "tti_moyen": 2.8
+    },
+    {
+      "hour": 8,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 26.79,
+      "tti_moyen": 2.86
+    },
+    {
+      "hour": 9,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.11,
+      "tti_moyen": 2.83
+    },
+    {
+      "hour": 10,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.03,
+      "tti_moyen": 2.84
+    },
+    {
+      "hour": 11,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 26.58,
+      "tti_moyen": 2.88
+    },
+    {
+      "hour": 12,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 25.9,
+      "tti_moyen": 2.93
+    },
+    {
+      "hour": 13,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 25.98,
+      "tti_moyen": 2.92
+    },
+    {
+      "hour": 14,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 26.68,
+      "tti_moyen": 2.86
+    },
+    {
+      "hour": 15,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 26.4,
+      "tti_moyen": 2.88
+    },
+    {
+      "hour": 16,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 25.78,
+      "tti_moyen": 2.93
+    },
+    {
+      "hour": 17,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 25.42,
+      "tti_moyen": 2.97
+    },
+    {
+      "hour": 18,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 24.56,
+      "tti_moyen": 3.04
+    },
+    {
+      "hour": 19,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 24.91,
+      "tti_moyen": 3.01
+    },
+    {
+      "hour": 20,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 26.24,
+      "tti_moyen": 2.89
+    },
+    {
+      "hour": 21,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 27.57,
+      "tti_moyen": 2.78
+    },
+    {
+      "hour": 22,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 28.16,
+      "tti_moyen": 2.74
+    },
+    {
+      "hour": 23,
+      "nb_trajets": 6160,
+      "vitesse_moyenne_kmh": 28.29,
+      "tti_moyen": 2.73
+    }
+  ],
+  "q3_peak_periods": [
+    {
+      "periode": "Pointe Soir (17h-20h)",
+      "nb_observations": 18480,
+      "vitesse_moyenne_kmh": 24.96,
+      "temps_moyen_min": 8.1,
+      "tti_moyen": 3.0
+    },
+    {
+      "periode": "Pause Midi (12h-14h)",
+      "nb_observations": 18480,
+      "vitesse_moyenne_kmh": 26.18,
+      "temps_moyen_min": 7.64,
+      "tti_moyen": 2.9
+    },
+    {
+      "periode": "Pointe Matin (07h-10h)",
+      "nb_observations": 18480,
+      "vitesse_moyenne_kmh": 27.19,
+      "temps_moyen_min": 7.41,
+      "tti_moyen": 2.83
+    },
+    {
+      "periode": "Journée Standard",
+      "nb_observations": 61600,
+      "vitesse_moyenne_kmh": 27.18,
+      "temps_moyen_min": 7.36,
+      "tti_moyen": 2.82
+    },
+    {
+      "periode": "Nuit Creuse (01h-05h)",
+      "nb_observations": 30800,
+      "vitesse_moyenne_kmh": 27.61,
+      "temps_moyen_min": 7.29,
+      "tti_moyen": 2.8
+    }
+  ],
+  "q4_weekly_comparison": [
+    {
+      "day_of_week": "wednesday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 26.15,
+      "indice_tti": 2.92
+    },
+    {
+      "day_of_week": "tuesday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 26.28,
+      "indice_tti": 2.9
+    },
+    {
+      "day_of_week": "thursday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 26.45,
+      "indice_tti": 2.89
+    },
+    {
+      "day_of_week": "monday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 26.67,
+      "indice_tti": 2.87
+    },
+    {
+      "day_of_week": "saturday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 26.87,
+      "indice_tti": 2.86
+    },
+    {
+      "day_of_week": "friday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 27.0,
+      "indice_tti": 2.83
+    },
+    {
+      "day_of_week": "sunday",
+      "observations_jour": 21120,
+      "vitesse_kmh": 28.65,
+      "indice_tti": 2.7
+    }
+  ],
+  "q5_top_congested_communes": [
+    {
+      "commune_orig": "Sidi Bernoussi",
+      "tti_moyen": 4.276,
+      "vitesse_moyenne_kmh": 29.317
+    },
+    {
+      "commune_orig": "Ain Sebaa",
+      "tti_moyen": 3.74,
+      "vitesse_moyenne_kmh": 28.995
+    },
+    {
+      "commune_orig": "Al Fida",
+      "tti_moyen": 3.592,
+      "vitesse_moyenne_kmh": 21.551
+    },
+    {
+      "commune_orig": "Mers Sultan",
+      "tti_moyen": 3.551,
+      "vitesse_moyenne_kmh": 18.989
+    },
+    {
+      "commune_orig": "El Maarif",
+      "tti_moyen": 3.454,
+      "vitesse_moyenne_kmh": 23.66
+    }
+  ]
+}

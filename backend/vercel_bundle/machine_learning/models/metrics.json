@@ -1,0 +1,28 @@
+{
+  "champion_model": "Hist_Gradient_Boosting",
+  "residual_std": 1.172,
+  "confidence_margin_95_pct_min": 2.298,
+  "models_comparison": {
+    "Linear_Ridge_Baseline": {
+      "mae_minutes": 1.299,
+      "rmse_minutes": 1.682,
+      "r2_score": 0.7509,
+      "mape_pct": 21.57,
+      "speed_mae_kmh": 5.36
+    },
+    "Hist_Gradient_Boosting": {
+      "mae_minutes": 0.878,
+      "rmse_minutes": 1.216,
+      "r2_score": 0.8697,
+      "mape_pct": 13.9,
+      "speed_mae_kmh": 3.5
+    },
+    "Random_Forest": {
+      "mae_minutes": 0.828,
+      "rmse_minutes": 1.232,
+      "r2_score": 0.8664,
+      "mape_pct": 12.54,
+      "speed_mae_kmh": 3.06
+    }
+  }
+}

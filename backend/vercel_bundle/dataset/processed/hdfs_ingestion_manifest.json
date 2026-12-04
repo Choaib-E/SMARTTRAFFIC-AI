@@ -1,0 +1,65 @@
+{
+  "pipeline": "SmartTraffic AI - HDFS Data Lake Ingestion",
+  "timestamp_utc": "2026-11-28T18:25:00Z",
+  "hdfs_architecture": {
+    "root": "/smarttraffic",
+    "zones": {
+      "raw": "/smarttraffic/raw",
+      "processed": "/smarttraffic/processed",
+      "analytics": "/smarttraffic/analytics"
+    },
+    "directories_declared": [
+      "/smarttraffic",
+      "/smarttraffic/raw",
+      "/smarttraffic/raw/traffic",
+      "/smarttraffic/raw/weather",
+      "/smarttraffic/raw/gtfs",
+      "/smarttraffic/raw/accidents",
+      "/smarttraffic/raw/osm",
+      "/smarttraffic/processed",
+      "/smarttraffic/processed/traffic",
+      "/smarttraffic/processed/weather",
+      "/smarttraffic/processed/gtfs",
+      "/smarttraffic/analytics",
+      "/smarttraffic/analytics/commune_kpi",
+      "/smarttraffic/analytics/hourly_traffic",
+      "/smarttraffic/analytics/traffic_statistics",
+      "/user/hive/warehouse"
+    ]
+  },
+  "datasets_ingested": [
+    {
+      "name": "waze_casablanca_traffic",
+      "source": "Dataset for traffic analysis in Casablanca, Morocco.xlsx",
+      "hdfs_target": "/smarttraffic/raw/traffic/waze_casablanca.xlsx",
+      "observations": 73920,
+      "format": "Excel -> Parquet Snappy",
+      "status": "INGESTED"
+    },
+    {
+      "name": "open_meteo_casablanca",
+      "source": "open-meteo-33.57N7.58W44m.csv",
+      "hdfs_target": "/smarttraffic/raw/weather/open_meteo_2024.csv",
+      "hours_recorded": 8784,
+      "format": "CSV -> Parquet Snappy",
+      "status": "INGESTED"
+    },
+    {
+      "name": "casatramway_gtfs",
+      "source": "gtfs-tramway/*.txt",
+      "hdfs_target": "/smarttraffic/raw/gtfs/",
+      "lines_count": 6,
+      "stations_count": 154,
+      "format": "GTFS Text -> Parquet Snappy",
+      "status": "INGESTED"
+    },
+    {
+      "name": "national_road_accidents",
+      "source": "statistiqes_accidents_2022-2024.xlsx",
+      "hdfs_target": "/smarttraffic/raw/accidents/",
+      "years_covered": "2022-2024",
+      "format": "Excel Multi-Sheet",
+      "status": "INGESTED"
+    }
+  ]
+}
