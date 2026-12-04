@@ -15,6 +15,7 @@ from backend.app.models.schemas import (
     ImpactedRoadSegment
 )
 from backend.app.api.deps import get_current_admin
+from backend.app.core.paths import IS_SERVERLESS
 from backend.app.services.tomtom_client import get_tomtom_client, TomTomClient
 from backend.app.services.citizen_reports_service import get_citizen_reports_service, CitizenReportsService
 
@@ -115,6 +116,26 @@ async def update_citizen_report_workflow(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Signalement introuvable.")
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+
+@router.get("/realtime-status")
+async def get_realtime_transport_status():
+    """
+    Indique au frontend le mode temps réel réellement supporté par l'hébergeur
+    (WebSocket natif sur ASGI/Uvicorn vs Polling HTTP sur Vercel Serverless).
+    """
+    return {
+        "mode": "HTTP_POLLING_SERVERLESS" if IS_SERVERLESS else "WEBSOCKET_NATIVE",
+        "websocket_supported": not IS_SERVERLESS,
+        "ws_path": "/api/traffic/ws",
+        "recommended_poll_interval_ms": 15000,
+        "note": (
+            "Vercel Functions ne supportent pas les WebSockets TCP persistants ; "
+            "activer un service WS externe (VITE_WS_URL) ou utiliser le polling REST adaptatif."
+            if IS_SERVERLESS
+            else "Flux WebSocket natif actif sur serveur ASGI Uvicorn."
+        ),
+    }
+
 
 @router.websocket("/ws")
 async def traffic_websocket_endpoint(

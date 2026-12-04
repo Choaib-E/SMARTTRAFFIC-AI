@@ -19,8 +19,17 @@ import httpx
 
 logger = logging.getLogger("smarttraffic.dataset_manager")
 
-CATALOG_PATH = Path("dataset/datasets_catalog.json")
-RAW_DIR = Path("dataset/raw")
+try:
+    from backend.app.core.paths import (
+        resolve_project_path as _resolve_path,
+        resolve_writable_path as _resolve_writable,
+    )
+except Exception:
+    _resolve_path = lambda p: Path(p)
+    _resolve_writable = lambda p: Path(p)
+
+CATALOG_PATH = _resolve_path("dataset/datasets_catalog.json")
+RAW_DIR = _resolve_path("dataset/raw")
 
 DEFAULT_DATASETS: List[Dict[str, Any]] = [
     {
@@ -141,8 +150,8 @@ def verify_and_build_catalog(compute_hashes: bool = True) -> Dict[str, Any]:
     entries = []
     for ds in DEFAULT_DATASETS:
         entry = dict(ds)
-        p = Path(ds["local_path"])
-        proc = Path(ds["processed_path"]) if ds.get("processed_path") else None
+        p = _resolve_path(ds["local_path"])
+        proc = _resolve_path(ds["processed_path"]) if ds.get("processed_path") else None
 
         if p.exists():
             size_bytes = p.stat().st_size
@@ -172,8 +181,9 @@ def verify_and_build_catalog(compute_hashes: bool = True) -> Dict[str, Any]:
         "datasets_count": len(entries),
         "datasets": entries
     }
-    CATALOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(CATALOG_PATH, "w", encoding="utf-8") as f:
+    out_catalog = _resolve_writable("dataset/datasets_catalog.json")
+    out_catalog.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_catalog, "w", encoding="utf-8") as f:
         json.dump(catalog, f, indent=2, ensure_ascii=False)
     return catalog
 

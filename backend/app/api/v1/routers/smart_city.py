@@ -11,6 +11,7 @@ from bigdata.kafka.kafka_streaming import get_kafka_pipeline
 from machine_learning.risk.accident_risk import compute_road_risk_index
 from machine_learning.vision.traffic_cv_analyzer import get_computer_vision_capability
 from backend.app.api.deps import get_current_admin, get_current_user, oauth2_scheme
+from backend.app.core.paths import resolve_project_path
 from backend.app.database.postgis import get_postgis_service
 from backend.app.services.air_quality_service import get_air_quality_service
 from backend.app.services.tomtom_client import get_tomtom_client
@@ -23,15 +24,15 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/smart-city", tags=["Smart City, Data Engineering & MLOps"])
 
-CATALOG_JSON = Path("dataset/datasets_catalog.json")
-QUALITY_JSON = Path("dataset/analytics/data_quality_report.json")
-SHAP_JSON = Path("machine_learning/models/shap_global_summary.json")
-GNN_JSON = Path("machine_learning/models/gnn_benchmark.json")
-PARKINGS_JSON = Path("dataset/processed/casablanca_parkings.json")
-ACCESS_JSON = Path("dataset/processed/casablanca_accessibility.json")
-ROAD_GRAPH_JSON = Path("dataset/processed/casablanca_road_graph.json")
-MLFLOW_DB = Path("machine_learning/mlflow.db")
-TRAFFIC_PARQUET = Path("dataset/processed/traffic")
+CATALOG_JSON = resolve_project_path("dataset/datasets_catalog.json")
+QUALITY_JSON = resolve_project_path("dataset/analytics/data_quality_report.json")
+SHAP_JSON = resolve_project_path("machine_learning/models/shap_global_summary.json")
+GNN_JSON = resolve_project_path("machine_learning/models/gnn_benchmark.json")
+PARKINGS_JSON = resolve_project_path("dataset/processed/casablanca_parkings.json")
+ACCESS_JSON = resolve_project_path("dataset/processed/casablanca_accessibility.json")
+ROAD_GRAPH_JSON = resolve_project_path("dataset/processed/casablanca_road_graph.json")
+MLFLOW_DB = resolve_project_path("machine_learning/mlflow.db")
+TRAFFIC_PARQUET = resolve_project_path("dataset/processed/traffic")
 
 
 # ----------------- 1. Data Management & Quality -----------------

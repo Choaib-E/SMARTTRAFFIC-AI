@@ -8,11 +8,12 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from typing import List, Dict, Any, Optional
 from backend.app.core.config import settings
+from backend.app.core.paths import resolve_project_path
 
 logger = logging.getLogger("smarttraffic.tomtom")
 
-ARTERIALS_JSON_PATH = Path("dataset/processed/casablanca_arterials.json")
-BAROMETER_PARQUET_PATH = Path("dataset/analytics/city_hourly_barometer.parquet")
+ARTERIALS_JSON_PATH = resolve_project_path("dataset/processed/casablanca_arterials.json")
+BAROMETER_PARQUET_PATH = resolve_project_path("dataset/analytics/city_hourly_barometer.parquet")
 
 # Réseau artériel et autoroutier majeur de Casablanca (coordonnées de repli si JSON non généré)
 DEFAULT_CASABLANCA_SEGMENTS = [

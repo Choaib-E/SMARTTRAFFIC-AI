@@ -3,12 +3,12 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from backend.app.core.config import settings
 from backend.app.core.security import decode_access_token
-from backend.app.database.mongodb import get_database
+from backend.app.database.mongodb import get_database, ensure_mongo_connected
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 async def get_db():
-    return get_database()
+    return await ensure_mongo_connected()
 
 async def get_current_user(token: Optional[str] = Depends(oauth2_scheme)):
     if not token:
@@ -26,7 +26,7 @@ async def get_current_user(token: Optional[str] = Depends(oauth2_scheme)):
         )
     
     email = payload["sub"]
-    db = get_database()
+    db = await ensure_mongo_connected() or get_database()
     if db is not None:
         user = await db["users"].find_one({"email": email})
         if user:

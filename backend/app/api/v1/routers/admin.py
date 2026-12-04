@@ -1,4 +1,5 @@
 import asyncio
+import os
 import shutil
 import socket
 import time
@@ -10,7 +11,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends
 from backend.app.api.deps import get_current_admin
 from backend.app.core.config import settings
-from backend.app.database.mongodb import get_database
+from backend.app.core.paths import IS_SERVERLESS, resolve_project_path
+from backend.app.database.mongodb import get_database_dep
 from backend.app.services.tomtom_client import get_tomtom_client
 from backend.app.services.routing_service import get_routing_service
 from bigdata.kafka.kafka_streaming import get_kafka_pipeline
@@ -49,11 +51,11 @@ async def _probe_tcp_timed(targets: list[tuple[str, int]], timeout: float = 1.0)
             continue
     return False, None
 
-METRICS_JSON = Path("machine_learning/models/metrics.json")
-MODEL_JOBLIB = Path("machine_learning/models/traffic_model.joblib")
-TRAFFIC_PARQUET = Path("dataset/processed/traffic")
-GTFS_STOPS_PARQUET = Path("dataset/processed/gtfs/stops.parquet")
-OSM_LAYERS_JSON = Path("dataset/processed/osm_casablanca_layers.json")
+METRICS_JSON = resolve_project_path("machine_learning/models/metrics.json")
+MODEL_JOBLIB = resolve_project_path("machine_learning/models/traffic_model.joblib")
+TRAFFIC_PARQUET = resolve_project_path("dataset/processed/traffic")
+GTFS_STOPS_PARQUET = resolve_project_path("dataset/processed/gtfs/stops.parquet")
+OSM_LAYERS_JSON = resolve_project_path("dataset/processed/osm_casablanca_layers.json")
 
 @router.get("/health")
 async def health_check():
@@ -62,11 +64,12 @@ async def health_check():
         "status": "HEALTHY",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
+        "deployment_mode": "vercel_serverless" if IS_SERVERLESS else "asgi_server",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
 @router.get("/system-status")
-async def get_system_status(db = Depends(get_database)):
+async def get_system_status(db = Depends(get_database_dep)):
     """
     Télémétrie opérationnelle réelle des sous-systèmes et fournisseurs externes (sans exposition de secrets).
     """
@@ -102,20 +105,38 @@ async def get_system_status(db = Depends(get_database)):
     routing = get_routing_service()
 
     # 4. Sonde réelle des services Big Data (HDFS, YARN, Spark, HiveServer2)
-    (hdfs_jmx, _), (yarn_live, _), (spark_live, _), (hive_online, _) = await asyncio.gather(
-        _probe_http_json_timed([
+    ext_hdfs = os.getenv("HDFS_WEB_URL", "").strip().rstrip("/")
+    ext_yarn = os.getenv("YARN_RM_URL", "").strip().rstrip("/")
+    ext_spark = os.getenv("SPARK_MASTER_WEB_URL", "").strip().rstrip("/")
+    ext_hive_host = os.getenv("HIVE_HOST", "").strip()
+
+    hdfs_targets = [f"{ext_hdfs}/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"] if ext_hdfs else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:9870/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
-            "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"
-        ]),
-        _probe_http_json_timed([
+            "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
+        ]
+    )
+    yarn_targets = [f"{ext_yarn}/ws/v1/cluster/metrics"] if ext_yarn else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:8088/ws/v1/cluster/metrics",
-            "http://resourcemanager:8088/ws/v1/cluster/metrics"
-        ]),
-        _probe_http_json_timed([
+            "http://resourcemanager:8088/ws/v1/cluster/metrics",
+        ]
+    )
+    spark_targets = [f"{ext_spark}/json/"] if ext_spark else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:8080/json/",
-            "http://spark-master:8080/json/"
-        ]),
-        _probe_tcp_timed([("127.0.0.1", 10000), ("hiveserver2", 10000)])
+            "http://spark-master:8080/json/",
+        ]
+    )
+    hive_targets = [(ext_hive_host, int(os.getenv("HIVE_PORT", "10000")))] if ext_hive_host else (
+        [] if IS_SERVERLESS else [("127.0.0.1", 10000), ("hiveserver2", 10000)]
+    )
+
+    (hdfs_jmx, _), (yarn_live, _), (spark_live, _), (hive_online, _) = await asyncio.gather(
+        _probe_http_json_timed(hdfs_targets),
+        _probe_http_json_timed(yarn_targets),
+        _probe_http_json_timed(spark_targets),
+        _probe_tcp_timed(hive_targets)
     )
     hdfs_online = hdfs_jmx is not None
     yarn_online = yarn_live is not None
@@ -198,31 +219,58 @@ async def get_bigdata_telemetry():
     HDFS, YARN, Spark, MapReduce, Hive et Kafka (avec temps de réponse et zones Medallion).
     """
     checked_at = datetime.now(timezone.utc).isoformat()
-    (hdfs_jmx, hdfs_ms), (yarn_live, yarn_ms), (spark_live, spark_ms), (hive_online, hive_ms), (kafka_online, kafka_ms) = await asyncio.gather(
-        _probe_http_json_timed([
+    ext_hdfs = os.getenv("HDFS_WEB_URL", "").strip().rstrip("/")
+    ext_yarn = os.getenv("YARN_RM_URL", "").strip().rstrip("/")
+    ext_spark = os.getenv("SPARK_MASTER_WEB_URL", "").strip().rstrip("/")
+    ext_hive_host = os.getenv("HIVE_HOST", "").strip()
+    ext_kafka = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "").strip()
+
+    hdfs_targets = [f"{ext_hdfs}/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"] if ext_hdfs else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:9870/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
-            "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"
-        ]),
-        _probe_http_json_timed([
+            "http://namenode:50070/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState",
+        ]
+    )
+    yarn_targets = [f"{ext_yarn}/ws/v1/cluster/metrics"] if ext_yarn else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:8088/ws/v1/cluster/metrics",
-            "http://resourcemanager:8088/ws/v1/cluster/metrics"
-        ]),
-        _probe_http_json_timed([
+            "http://resourcemanager:8088/ws/v1/cluster/metrics",
+        ]
+    )
+    spark_targets = [f"{ext_spark}/json/"] if ext_spark else (
+        [] if IS_SERVERLESS else [
             "http://127.0.0.1:8080/json/",
-            "http://spark-master:8080/json/"
-        ]),
-        _probe_tcp_timed([("127.0.0.1", 10000), ("hiveserver2", 10000)]),
-        _probe_tcp_timed([("127.0.0.1", 9092), ("kafka", 9092)], timeout=0.6)
+            "http://spark-master:8080/json/",
+        ]
+    )
+    hive_targets = [(ext_hive_host, int(os.getenv("HIVE_PORT", "10000")))] if ext_hive_host else (
+        [] if IS_SERVERLESS else [("127.0.0.1", 10000), ("hiveserver2", 10000)]
+    )
+    kafka_targets = []
+    if ext_kafka:
+        first_broker = ext_kafka.split(",")[0].strip()
+        if ":" in first_broker:
+            kh, kp = first_broker.rsplit(":", 1)
+            kafka_targets = [(kh, int(kp))]
+    elif not IS_SERVERLESS:
+        kafka_targets = [("127.0.0.1", 9092), ("kafka", 9092)]
+
+    (hdfs_jmx, hdfs_ms), (yarn_live, yarn_ms), (spark_live, spark_ms), (hive_online, hive_ms), (kafka_online, kafka_ms) = await asyncio.gather(
+        _probe_http_json_timed(hdfs_targets),
+        _probe_http_json_timed(yarn_targets),
+        _probe_http_json_timed(spark_targets),
+        _probe_tcp_timed(hive_targets),
+        _probe_tcp_timed(kafka_targets, timeout=0.6)
     )
 
     hdfs_manifest = {}
-    manifest_path = Path("dataset/processed/hdfs_ingestion_manifest.json")
+    manifest_path = resolve_project_path("dataset/processed/hdfs_ingestion_manifest.json")
     if manifest_path.exists():
         with open(manifest_path, "r", encoding="utf-8") as f:
             hdfs_manifest = json.load(f)
 
     yarn_status = {}
-    yarn_path = Path("dataset/processed/yarn_cluster_status.json")
+    yarn_path = resolve_project_path("dataset/processed/yarn_cluster_status.json")
     if yarn_path.exists():
         with open(yarn_path, "r", encoding="utf-8") as f:
             yarn_status = json.load(f)
@@ -264,7 +312,7 @@ async def get_bigdata_telemetry():
     cap_used_pct = round((cap_used_bytes / cap_total_bytes) * 100, 3) if cap_total_bytes > 0 else None
 
     hive_results = {}
-    hive_path = Path("dataset/processed/hive_queries_results.json")
+    hive_path = resolve_project_path("dataset/processed/hive_queries_results.json")
     if hive_path.exists():
         with open(hive_path, "r", encoding="utf-8") as f:
             hive_results = json.load(f)

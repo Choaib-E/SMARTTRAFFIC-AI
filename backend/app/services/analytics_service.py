@@ -3,21 +3,19 @@ import math
 import pandas as pd
 from pathlib import Path
 from typing import List, Dict, Any, Optional
-from backend.app.database.mongodb import get_database
+from backend.app.core.paths import resolve_project_path
+from backend.app.database.mongodb import ensure_mongo_connected, get_database
 
-ANALYTICS_DIR = Path("dataset/analytics")
-TRAFFIC_PROCESSED_DIR = Path("dataset/processed/traffic")
-COMMUNES_META_PATH = Path("dataset/processed/communes_metadata.parquet")
-WEATHER_PROCESSED_PATH = Path("dataset/processed/weather/weather_2024.parquet")
-GTFS_PROCESSED_DIR = Path("dataset/processed/gtfs")
-GTFS_RAW_DIR = (
-    Path("dataset/raw/gtfs-tramway")
-    if Path("dataset/raw/gtfs-tramway").exists()
-    else Path("gtfs-tramway")
-)
-OSM_LAYERS_PATH = Path("dataset/processed/osm_casablanca_layers.json")
-ROAD_GRAPH_PATH = Path("dataset/processed/casablanca_road_graph.json")
-METRICS_JSON = Path("machine_learning/models/metrics.json")
+ANALYTICS_DIR = resolve_project_path("dataset/analytics")
+TRAFFIC_PROCESSED_DIR = resolve_project_path("dataset/processed/traffic")
+COMMUNES_META_PATH = resolve_project_path("dataset/processed/communes_metadata.parquet")
+WEATHER_PROCESSED_PATH = resolve_project_path("dataset/processed/weather/weather_2024.parquet")
+GTFS_PROCESSED_DIR = resolve_project_path("dataset/processed/gtfs")
+_gtfs_raw_candidate = resolve_project_path("dataset/raw/gtfs-tramway")
+GTFS_RAW_DIR = _gtfs_raw_candidate if _gtfs_raw_candidate.exists() else resolve_project_path("gtfs-tramway")
+OSM_LAYERS_PATH = resolve_project_path("dataset/processed/osm_casablanca_layers.json")
+ROAD_GRAPH_PATH = resolve_project_path("dataset/processed/casablanca_road_graph.json")
+METRICS_JSON = resolve_project_path("machine_learning/models/metrics.json")
 
 
 class AnalyticsService:
@@ -33,7 +31,7 @@ class AnalyticsService:
         Récupère les profils analytiques COMPLETS des 22 communes de Casablanca
         (MongoDB prioritaire, sinon calcul complet depuis Parquet traité + métadonnées).
         """
-        db = get_database()
+        db = await ensure_mongo_connected() or get_database()
         if db is not None:
             try:
                 cursor = db["analytics_communes_kpi"].find({"commune": {"$nin": ["COMMUNE", "UNKNOWN", ""]}}, {"_id": 0})
@@ -130,7 +128,7 @@ class AnalyticsService:
     async def get_city_hourly_barometer(self) -> List[Dict[str, Any]]:
         """Évolution horaire globale sur 24h de Casablanca (sans NaN)."""
         raw_records = []
-        db = get_database()
+        db = await ensure_mongo_connected() or get_database()
         if db is not None:
             try:
                 cursor = db["analytics_city_hourly"].find({}, {"_id": 0}).sort("hour", 1)
@@ -200,7 +198,7 @@ class AnalyticsService:
 
         years_data = []
         for yr in [2022, 2023, 2024]:
-            p = Path(f"dataset/raw/statistiqes_accidents_{yr}.xlsx")
+            p = resolve_project_path(f"dataset/raw/statistiqes_accidents_{yr}.xlsx")
             if p.exists():
                 try:
                     df = pd.read_excel(p)

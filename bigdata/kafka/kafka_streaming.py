@@ -24,6 +24,15 @@ from typing import Dict, Any, List, Optional, Set
 
 logger = logging.getLogger("smarttraffic.kafka")
 
+try:
+    from backend.app.core.paths import (
+        IS_SERVERLESS as _IS_SERVERLESS,
+        resolve_writable_path as _resolve_writable,
+    )
+except Exception:
+    _IS_SERVERLESS = False
+    _resolve_writable = lambda p: Path(p)
+
 KAFKA_TOPICS = [
     "traffic_events",
     "weather_events",
@@ -33,18 +42,24 @@ KAFKA_TOPICS = [
     "sensor_events"
 ]
 
-LOCAL_BUFFER_PATH = Path("dataset/processed/kafka_events_buffer.jsonl")
+LOCAL_BUFFER_PATH = _resolve_writable("dataset/processed/kafka_events_buffer.jsonl")
 
 
 class SmartTrafficKafkaPipeline:
     def __init__(self, bootstrap_servers: Optional[str] = None):
-        self.bootstrap_servers = bootstrap_servers or os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+        env_servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "").strip()
+        self.external_configured = bool(bootstrap_servers or env_servers)
+        self.bootstrap_servers = bootstrap_servers or env_servers or "localhost:9092"
         self._seen_event_ids: Set[str] = set()
         self._producer = None
         self.broker_connected = False
         self._init_producer()
 
     def _init_producer(self):
+        if _IS_SERVERLESS and not self.external_configured:
+            self.broker_connected = False
+            self._producer = None
+            return
         try:
             from kafka import KafkaProducer
             self._producer = KafkaProducer(
@@ -109,8 +124,12 @@ class SmartTrafficKafkaPipeline:
             with open(LOCAL_BUFFER_PATH, "r", encoding="utf-8") as f:
                 buffered_count = sum(1 for _ in f)
         return {
-            "bootstrap_servers": self.bootstrap_servers,
-            "broker_status": "ONLINE" if self.broker_connected else "OFFLINE_BUFFER_READY",
+            "bootstrap_servers": self.bootstrap_servers if (self.external_configured or not _IS_SERVERLESS) else "NON_CONFIGURÉ_SERVERLESS",
+            "broker_status": (
+                "ONLINE"
+                if self.broker_connected
+                else ("EXTERNAL_KAFKA_NOT_CONFIGURED" if _IS_SERVERLESS and not self.external_configured else "OFFLINE_BUFFER_READY")
+            ),
             "topics": KAFKA_TOPICS,
             "buffered_events_count": buffered_count,
             "deduplicated_seen_ids": len(self._seen_event_ids)

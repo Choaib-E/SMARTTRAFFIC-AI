@@ -1,5 +1,6 @@
 from typing import Dict, Any
 from fastapi import APIRouter, HTTPException, status
+from backend.app.core.paths import resolve_project_path
 from backend.app.models.schemas import PredictionRequest, PredictionResponse
 from machine_learning.prediction.predictor import get_predictor
 
@@ -66,8 +67,7 @@ async def get_ml_registry():
     Registre MLOps des modèles entraînés, validation chronologique et étude de faisabilité GNN spatio-temporel.
     """
     import json
-    from pathlib import Path
-    metrics_path = Path("machine_learning/models/metrics.json")
+    metrics_path = resolve_project_path("machine_learning/models/metrics.json")
     metrics_data = {}
     if metrics_path.exists():
         with open(metrics_path, "r", encoding="utf-8") as f:

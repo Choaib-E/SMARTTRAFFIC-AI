@@ -12,10 +12,12 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+from backend.app.core.paths import resolve_project_path
+
 logger = logging.getLogger("smarttraffic.postgis")
 
-PARKINGS_JSON = Path("dataset/processed/casablanca_parkings.json")
-ROAD_GRAPH_JSON = Path("dataset/processed/casablanca_road_graph.json")
+PARKINGS_JSON = resolve_project_path("dataset/processed/casablanca_parkings.json")
+ROAD_GRAPH_JSON = resolve_project_path("dataset/processed/casablanca_road_graph.json")
 
 
 def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

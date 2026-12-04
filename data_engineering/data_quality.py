@@ -12,7 +12,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List
 
-QUALITY_REPORT_PATH = Path("dataset/analytics/data_quality_report.json")
+try:
+    from backend.app.core.paths import (
+        resolve_project_path as _resolve_path,
+        resolve_writable_path as _resolve_writable,
+    )
+except Exception:
+    _resolve_path = lambda p: Path(p)
+    _resolve_writable = lambda p: Path(p)
+
+QUALITY_REPORT_PATH = _resolve_path("dataset/analytics/data_quality_report.json")
 
 
 def _check_expectation(name: str, passed: bool, detail: str) -> Dict[str, Any]:
@@ -27,7 +36,7 @@ def run_data_quality_suite() -> Dict[str, Any]:
     suites: List[Dict[str, Any]] = []
 
     # 1. Trafic Waze Traité (Parquet Snappy)
-    traffic_dir = Path("dataset/processed/traffic")
+    traffic_dir = _resolve_path("dataset/processed/traffic")
     if traffic_dir.exists():
         df_t = pd.read_parquet(traffic_dir)
         checks = [
@@ -72,7 +81,7 @@ def run_data_quality_suite() -> Dict[str, Any]:
         })
 
     # 2. Métadonnées & Centroïdes des 22 Communes
-    meta_path = Path("dataset/processed/communes_metadata.parquet")
+    meta_path = _resolve_path("dataset/processed/communes_metadata.parquet")
     if meta_path.exists():
         df_m = pd.read_parquet(meta_path)
         lat_ok = bool((df_m["latitude"] >= 33.40).all() and (df_m["latitude"] <= 33.72).all())
@@ -92,7 +101,7 @@ def run_data_quality_suite() -> Dict[str, Any]:
         })
 
     # 3. Météo Historique 2024
-    weather_path = Path("dataset/processed/weather/weather_2024.parquet")
+    weather_path = _resolve_path("dataset/processed/weather/weather_2024.parquet")
     if weather_path.exists():
         df_w = pd.read_parquet(weather_path)
         checks = [
@@ -110,8 +119,8 @@ def run_data_quality_suite() -> Dict[str, Any]:
         })
 
     # 4. GTFS CasaTransport
-    stops_path = Path("dataset/processed/gtfs/stops.parquet")
-    routes_path = Path("dataset/processed/gtfs/routes.parquet")
+    stops_path = _resolve_path("dataset/processed/gtfs/stops.parquet")
+    routes_path = _resolve_path("dataset/processed/gtfs/routes.parquet")
     if stops_path.exists() and routes_path.exists():
         df_s = pd.read_parquet(stops_path)
         df_r = pd.read_parquet(routes_path)
@@ -141,8 +150,9 @@ def run_data_quality_suite() -> Dict[str, Any]:
         "total_passed": total_passed,
         "suites": suites
     }
-    QUALITY_REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(QUALITY_REPORT_PATH, "w", encoding="utf-8") as f:
+    out_path = _resolve_writable("dataset/analytics/data_quality_report.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
     return report
 

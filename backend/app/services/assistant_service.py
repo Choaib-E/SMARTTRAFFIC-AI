@@ -10,12 +10,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+from backend.app.core.paths import resolve_project_path
 from backend.app.services.analytics_service import get_analytics_service
 from backend.app.services.citizen_reports_service import get_citizen_reports_service
 from backend.app.services.tomtom_client import get_tomtom_client
 
-METRICS_JSON = Path("machine_learning/models/metrics.json")
-SHAP_JSON = Path("machine_learning/models/shap_global_summary.json")
+METRICS_JSON = resolve_project_path("machine_learning/models/metrics.json")
+SHAP_JSON = resolve_project_path("machine_learning/models/shap_global_summary.json")
 
 
 def _normalize(txt: str) -> str:

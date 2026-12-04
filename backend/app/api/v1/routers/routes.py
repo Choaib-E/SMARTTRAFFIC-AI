@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
+from backend.app.core.paths import resolve_project_path
 from backend.app.models.schemas import (
     RouteRequest, 
     RouteResponse, 
@@ -17,7 +18,7 @@ from backend.app.services.routing_service import get_routing_service, RoutingSer
 from backend.app.services.analytics_service import get_analytics_service
 from backend.app.services.coverage_service import haversine_distance_km
 from backend.app.api.deps import get_current_user
-from backend.app.database.mongodb import get_database
+from backend.app.database.mongodb import get_database_dep
 
 router = APIRouter(prefix="/routes", tags=["Planification d'Itinéraires & Éco-Mobilité"])
 
@@ -208,7 +209,7 @@ async def calculate_multimodal_route(
 
     # Vérification accessibilité PMR depuis le fichier OSM local
     pmr_accessible = False
-    acc_path = Path("dataset/processed/casablanca_accessibility.json")
+    acc_path = resolve_project_path("dataset/processed/casablanca_accessibility.json")
     if acc_path.exists():
         try:
             with open(acc_path, "r", encoding="utf-8") as af:
@@ -404,7 +405,7 @@ async def export_route_kml(req: ExportRouteRequest, service: RoutingService = De
 
 # ----------------- Favoris -----------------
 @router.post("/favorites")
-async def add_favorite_route(fav: FavoriteRouteCreate, current_user: dict = Depends(get_current_user), db = Depends(get_database)):
+async def add_favorite_route(fav: FavoriteRouteCreate, current_user: dict = Depends(get_current_user), db = Depends(get_database_dep)):
     """Enregistre un itinéraire favori pour l'utilisateur connecté."""
     if db is not None:
         doc = {
@@ -418,7 +419,7 @@ async def add_favorite_route(fav: FavoriteRouteCreate, current_user: dict = Depe
     return {"status": "MOCK_SAVED"}
 
 @router.get("/favorites")
-async def get_favorite_routes(current_user: dict = Depends(get_current_user), db = Depends(get_database)):
+async def get_favorite_routes(current_user: dict = Depends(get_current_user), db = Depends(get_database_dep)):
     """Récupère les itinéraires favoris de l'utilisateur connecté."""
     if db is not None:
         cursor = db["user_favorites"].find({"user_id": str(current_user["_id"])}, {"_id": 0})

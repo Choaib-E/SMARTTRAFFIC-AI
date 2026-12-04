@@ -9,7 +9,12 @@ import pandas as pd
 from pathlib import Path
 from sklearn.preprocessing import OneHotEncoder
 
-COMMUNES_META_PATH = Path("dataset/processed/communes_metadata.parquet")
+try:
+    from backend.app.core.paths import resolve_project_path as _resolve_path
+except Exception:
+    _resolve_path = lambda p: Path(p)
+
+COMMUNES_META_PATH = _resolve_path("dataset/processed/communes_metadata.parquet")
 
 def build_features(df: pd.DataFrame, encoder=None, is_training: bool = True):
     """

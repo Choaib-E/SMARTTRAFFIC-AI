@@ -16,9 +16,14 @@ from typing import Dict, Any, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from machine_learning.features import build_features
 
-MODEL_PATH = Path("machine_learning/models/traffic_model.joblib")
-COMMUNE_PAIRS_CACHE_PATH = Path("dataset/processed/commune_pairs_ref.parquet")
-COMMUNES_META_PATH = Path("dataset/processed/communes_metadata.parquet")
+try:
+    from backend.app.core.paths import resolve_project_path as _resolve_path
+except Exception:
+    _resolve_path = lambda p: Path(p)
+
+MODEL_PATH = _resolve_path("machine_learning/models/traffic_model.joblib")
+COMMUNE_PAIRS_CACHE_PATH = _resolve_path("dataset/processed/commune_pairs_ref.parquet")
+COMMUNES_META_PATH = _resolve_path("dataset/processed/communes_metadata.parquet")
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -53,7 +58,7 @@ class TrafficPredictor:
 
     def _load_pairs_reference(self):
         # Charge les constantes médianes par commune et les centroïdes géographiques réels
-        traffic_data = Path("dataset/processed/traffic")
+        traffic_data = _resolve_path("dataset/processed/traffic")
         if traffic_data.exists():
             try:
                 df = pd.read_parquet(traffic_data, columns=["commune_orig", "commune_dest", "distance_km", "free_flow_time_min"])

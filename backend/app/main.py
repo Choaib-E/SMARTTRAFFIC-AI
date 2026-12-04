@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.config import settings
+from backend.app.core.paths import IS_SERVERLESS
 from backend.app.database.mongodb import connect_to_mongo, close_mongo_connection
 from backend.app.api.v1.routers import auth, traffic, predictions, routes, weather, analytics, admin, geocoding, smart_city
 
@@ -89,6 +90,7 @@ async def health_check():
         "backend": "online",
         "service": "SmartTraffic AI Backend",
         "version": settings.VERSION,
+        "deployment_mode": "vercel_serverless" if IS_SERVERLESS else "asgi_server",
         "city": "Casablanca, Maroc"
     }
 

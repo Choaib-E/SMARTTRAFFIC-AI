@@ -33,28 +33,37 @@ class Settings:
     TOMTOM_API_KEY: str = os.getenv("TOMTOM_API_KEY", "")
 
     # CORS (configurable via CORS_ORIGINS env JSON ou liste séparée par virgules)
-    CORS_ORIGIN_REGEX: str = os.getenv("CORS_ORIGIN_REGEX", "")
+    CORS_ORIGIN_REGEX: str = os.getenv(
+        "CORS_ORIGIN_REGEX",
+        r"^https://smarttraffic-ai-frontend(-[a-z0-9-]+)?\.vercel\.app$",
+    )
 
     @property
     def CORS_ORIGINS(self) -> List[str]:
         raw = os.getenv("CORS_ORIGINS", "")
+        origins: List[str] = []
         if raw.strip().startswith("["):
             import json
             try:
                 parsed = json.loads(raw)
                 if isinstance(parsed, list):
-                    return parsed
+                    origins = [str(x).strip().rstrip("/") for x in parsed if str(x).strip()]
             except Exception:
-                pass
+                origins = []
         elif raw.strip():
-            return [x.strip() for x in raw.split(",") if x.strip()]
-        return [
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:3000",
-            "http://127.0.0.1:5173",
-            "https://smarttraffic-ai.vercel.app"
-        ]
+            origins = [x.strip().rstrip("/") for x in raw.split(",") if x.strip()]
+
+        if not origins:
+            origins = [
+                "https://smarttraffic-ai-frontend-zeta.vercel.app",
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "http://127.0.0.1:3000",
+                "http://127.0.0.1:5173",
+            ]
+        elif "https://smarttraffic-ai-frontend-zeta.vercel.app" not in origins and self.ENVIRONMENT.lower() != "production":
+            origins.append("https://smarttraffic-ai-frontend-zeta.vercel.app")
+        return origins
 
     @property
     def MONGO_URI(self) -> str:

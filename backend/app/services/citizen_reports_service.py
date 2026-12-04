@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 from fastapi import WebSocket
+from backend.app.database.mongodb import ensure_mongo_connected
 from backend.app.models.schemas import (
     CitizenReportCreate,
     CitizenReportItem,
@@ -80,13 +81,31 @@ INITIAL_CITIZEN_REPORTS = [
 
 class CitizenReportsService:
     def __init__(self):
-        # Stockage thread-safe en mémoire (synchronisable avec MongoDB)
+        # Stockage thread-safe en mémoire (synchronisable avec MongoDB Atlas)
         self._reports: Dict[str, Dict[str, Any]] = {
             r["id"]: dict(r) for r in INITIAL_CITIZEN_REPORTS
         }
+        self._db_seeded: bool = False
         # Gestionnaires de connexions WebSocket
         self._active_connections: List[WebSocket] = []
         self._lock = asyncio.Lock()
+
+    async def _ensure_db_collection(self):
+        """Retourne la collection MongoDB citizen_reports si disponible, en initialisant uniquement si vide."""
+        db = await ensure_mongo_connected()
+        if db is None:
+            return None
+        col = db["citizen_reports"]
+        if not self._db_seeded:
+            try:
+                existing_count = await col.count_documents({})
+                if existing_count == 0:
+                    await col.insert_many([dict(r) for r in INITIAL_CITIZEN_REPORTS])
+                self._db_seeded = True
+            except Exception as e:
+                logger.warning(f"Lecture/initialisation collection citizen_reports ignorée : {e}")
+                return None
+        return col
 
     async def connect_ws(self, websocket: WebSocket):
         """Accepte une nouvelle connexion WebSocket pour les notifications temps réel."""
@@ -122,7 +141,25 @@ class CitizenReportsService:
                     self._active_connections.remove(ws)
 
     async def list_reports(self, status: Optional[str] = "ACTIVE", limit: int = 50) -> List[CitizenReportItem]:
-        """Retourne la liste des signalements filtrés par statut (ou ALL pour l'historique complet)."""
+        """Retourne la liste des signalements filtrés par statut (MongoDB prioritaire, sinon mémoire)."""
+        col = await self._ensure_db_collection()
+        source_docs: List[Dict[str, Any]]
+        if col is not None:
+            try:
+                query: Dict[str, Any] = {}
+                if status == "ACTIVE":
+                    query = {"status": {"$in": ["ACTIVE", "VERIFIED", "IN_PROGRESS"]}}
+                elif status is not None and status != "ALL":
+                    query = {"status": status}
+                cursor = col.find(query, {"_id": 0}).sort("created_at", -1).limit(limit)
+                source_docs = await cursor.to_list(length=limit)
+                for doc in source_docs:
+                    if doc.get("id"):
+                        self._reports[doc["id"]] = doc
+                return [CitizenReportItem(**d) for d in source_docs]
+            except Exception as e:
+                logger.warning(f"Repli mémoire sur list_reports : {e}")
+
         results = []
         for r in self._reports.values():
             if status is None or status == "ALL":
@@ -138,13 +175,25 @@ class CitizenReportsService:
     async def create_report(self, req: CitizenReportCreate) -> CitizenReportItem:
         """
         Crée un nouveau signalement ou fusionne automatiquement un doublon proche (<150m & <30 min)
-        puis diffuse la mise à jour en WebSocket.
+        avec persistance MongoDB Atlas et diffusion WebSocket lorsqu'actif.
         """
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.isoformat()
+        col = await self._ensure_db_collection()
+
+        candidates: List[Dict[str, Any]] = list(self._reports.values())
+        if col is not None:
+            try:
+                cursor = col.find(
+                    {"status": {"$in": ["ACTIVE", "VERIFIED", "IN_PROGRESS"]}, "report_type": req.report_type},
+                    {"_id": 0},
+                )
+                candidates = await cursor.to_list(length=200)
+            except Exception:
+                pass
 
         # Anti-doublon spatio-temporel : même type à moins de 150 m et moins de 30 minutes
-        for existing in self._reports.values():
+        for existing in candidates:
             if (
                 existing.get("status") in ("ACTIVE", "VERIFIED", "IN_PROGRESS")
                 and existing.get("report_type") == req.report_type
@@ -157,6 +206,15 @@ class CitizenReportsService:
                     age_min = 999.0
                 if d_m <= 150.0 and age_min <= 30.0:
                     existing["confirmations_count"] = existing.get("confirmations_count", 1) + 1
+                    self._reports[existing["id"]] = existing
+                    if col is not None:
+                        try:
+                            await col.update_one(
+                                {"id": existing["id"]},
+                                {"$set": {"confirmations_count": existing["confirmations_count"]}},
+                            )
+                        except Exception:
+                            pass
                     merged_payload = {**existing, "deduplicated": True}
                     item = CitizenReportItem(**merged_payload)
                     await self.broadcast_event("REPORT_VOTE_UPDATED", item.model_dump())
@@ -186,6 +244,11 @@ class CitizenReportsService:
         }
 
         self._reports[report_id] = report_data
+        if col is not None:
+            try:
+                await col.insert_one(dict(report_data))
+            except Exception as e:
+                logger.warning(f"Échec écriture MongoDB signalement {report_id} : {e}")
         item = CitizenReportItem(**report_data)
 
         # Diffusion push WebSocket temps réel
@@ -195,14 +258,20 @@ class CitizenReportsService:
 
     async def vote_report(self, report_id: str, vote: ReportVoteRequest) -> CitizenReportItem:
         """Enregistre un vote communautaire ('CONFIRM' ou 'RESOLVE')."""
-        if report_id not in self._reports:
+        col = await self._ensure_db_collection()
+        report = self._reports.get(report_id)
+        if report is None and col is not None:
+            try:
+                report = await col.find_one({"id": report_id}, {"_id": 0})
+            except Exception:
+                report = None
+        if report is None:
             raise KeyError(f"Signalement {report_id} introuvable.")
 
-        report = self._reports[report_id]
         if vote.vote_type == "CONFIRM":
-            report["confirmations_count"] += 1
+            report["confirmations_count"] = report.get("confirmations_count", 1) + 1
         elif vote.vote_type == "RESOLVE":
-            report["resolutions_count"] += 1
+            report["resolutions_count"] = report.get("resolutions_count", 0) + 1
             if report["resolutions_count"] >= 3 and report["resolutions_count"] >= report["confirmations_count"]:
                 now_dt = datetime.now(timezone.utc)
                 report["status"] = "RESOLVED"
@@ -213,13 +282,26 @@ class CitizenReportsService:
                 except Exception:
                     pass
 
+        self._reports[report_id] = report
+        if col is not None:
+            try:
+                await col.update_one({"id": report_id}, {"$set": dict(report)}, upsert=True)
+            except Exception:
+                pass
         item = CitizenReportItem(**report)
         await self.broadcast_event("REPORT_VOTE_UPDATED", item.model_dump())
         return item
 
     async def update_workflow(self, report_id: str, upd: ReportWorkflowUpdateRequest) -> CitizenReportItem:
         """Met à jour le cycle de traitement superviseur d'un incident (vérification, affectation, résolution)."""
-        if report_id not in self._reports:
+        col = await self._ensure_db_collection()
+        report = self._reports.get(report_id)
+        if report is None and col is not None:
+            try:
+                report = await col.find_one({"id": report_id}, {"_id": 0})
+            except Exception:
+                report = None
+        if report is None:
             raise KeyError(f"Signalement {report_id} introuvable.")
 
         allowed = {"ACTIVE", "VERIFIED", "IN_PROGRESS", "RESOLVED"}
@@ -227,7 +309,6 @@ class CitizenReportsService:
         if next_status not in allowed:
             raise ValueError(f"Statut invalide : {next_status}")
 
-        report = self._reports[report_id]
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.isoformat()
 
@@ -252,6 +333,12 @@ class CitizenReportsService:
             except Exception:
                 report["resolution_time_min"] = 15.0
 
+        self._reports[report_id] = report
+        if col is not None:
+            try:
+                await col.update_one({"id": report_id}, {"$set": dict(report)}, upsert=True)
+            except Exception:
+                pass
         item = CitizenReportItem(**report)
         await self.broadcast_event("REPORT_WORKFLOW_UPDATED", item.model_dump())
         return item
