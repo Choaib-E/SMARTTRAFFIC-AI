@@ -4,10 +4,10 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://smarttrafficai2-98cxv8hn.back4.app/api/$1"
+      "destination": "https://smarttrafficai2-lef4d360.back4.app/api/$1"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|assets/|images/|manifest\\.json|sw\\.js|vite\\.svg).*)",
       "destination": "/index.html"
     }
   ],

@@ -41,16 +41,31 @@ import {
   RoadGraphResponse
 } from '../types';
 
-const RAW_API_BASE = ((import.meta as any).env?.VITE_API_BASE_URL as string | undefined)?.trim();
-export const API_BASE = RAW_API_BASE ? RAW_API_BASE.replace(/\/+$/, '') : '/api';
+function normalizeApiBase(raw?: string): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api';
+  if (/\/api$/i.test(trimmed)) return trimmed;
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://')
+    ? `${trimmed}/api`
+    : trimmed;
+}
+
+const RAW_API_BASE = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
+export const API_BASE = normalizeApiBase(RAW_API_BASE);
 
 export function getTrafficWsUrl(): string {
-  const explicitWs = ((import.meta as any).env?.VITE_WS_URL as string | undefined)?.trim();
-  if (explicitWs) return explicitWs;
-  if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
-    return `${API_BASE.replace(/^http/, 'ws')}/traffic/ws`;
+  const explicitWs = (((import.meta as any).env?.VITE_WS_URL as string | undefined) || '').trim().replace(/\/+$/, '');
+  const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  if (explicitWs) {
+    return isHttpsPage && explicitWs.startsWith('ws://')
+      ? `wss://${explicitWs.slice(5)}`
+      : explicitWs;
   }
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
+    const wsBase = API_BASE.replace(/^http(s?):\/\//i, (_, s) => (s || isHttpsPage ? 'wss://' : 'ws://'));
+    return `${wsBase}/traffic/ws`;
+  }
+  const proto = isHttpsPage ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}/api/traffic/ws`;
 }
 
