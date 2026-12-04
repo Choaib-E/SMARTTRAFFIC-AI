@@ -26,7 +26,7 @@ import { DataMLOpsPage } from './pages/DataMLOpsPage';
 import { DigitalTwinPage } from './pages/DigitalTwinPage';
 import { TrafficSimulatorPage } from './pages/TrafficSimulatorPage';
 import { TrafficHeatmapPage } from './pages/TrafficHeatmapPage';
-import { api, getTrafficWsUrl } from './services/api';
+import { api, getTrafficWsUrl, isExternalWsConfigured } from './services/api';
 import {
   TrafficFlowResponse,
   IncidentItem,
@@ -88,9 +88,10 @@ const MainLayout: React.FC = () => {
   const [mapReportPickMode, setMapReportPickMode] = useState(false);
   const [pickedReportCoords, setPickedReportCoords] = useState<{ lat: number; lon: number } | null>(null);
 
-  // Notifications Temps Réel (WebSocket + Géofencing 500m)
+  // Notifications Temps Réel (WebSocket natif ou Polling HTTP adaptatif en Serverless)
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [wsConnected, setWsConnected] = useState(false);
+  const [realtimeMode, setRealtimeMode] = useState<'ws' | 'polling'>('ws');
   const [geofenceEnabled, setGeofenceEnabled] = useState(true);
   const alertedIdsRef = useRef<Set<string>>(new Set());
 
@@ -140,12 +141,33 @@ const MainLayout: React.FC = () => {
     }
   };
 
-  // Connexion WebSocket temps réel (/api/traffic/ws) avec heartbeat et reconnexion
+  // Connexion temps réel hybride : WebSocket natif (/api/traffic/ws ou service WS dédié)
+  // ou bascule automatique sur polling HTTP adaptatif en environnement Vercel Serverless
   useEffect(() => {
     let ws: WebSocket | null = null;
     let heartbeatTimer: any = null;
     let reconnectTimer: any = null;
+    let pollingTimer: any = null;
     let unmounted = false;
+
+    const startAdaptivePolling = (intervalMs = 15000) => {
+      setRealtimeMode('polling');
+      setWsConnected(false);
+      if (pollingTimer) clearInterval(pollingTimer);
+      pollingTimer = setInterval(async () => {
+        if (unmounted) return;
+        try {
+          const [reportsData, flowData] = await Promise.all([
+            api.getCitizenReports().catch(() => null),
+            api.getTrafficFlow().catch(() => null)
+          ]);
+          if (reportsData) setCitizenReports(reportsData);
+          if (flowData) setFlow(flowData);
+        } catch {
+          // Ignore transient polling hiccup
+        }
+      }, intervalMs);
+    };
 
     const connectWs = () => {
       if (unmounted) return;
@@ -154,6 +176,7 @@ const MainLayout: React.FC = () => {
         ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {
+          setRealtimeMode('ws');
           setWsConnected(true);
           heartbeatTimer = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
@@ -207,11 +230,26 @@ const MainLayout: React.FC = () => {
       }
     };
 
-    connectWs();
+    const initRealtime = async () => {
+      if (isExternalWsConfigured()) {
+        connectWs();
+        return;
+      }
+      const status = await api.getRealtimeStatus();
+      if (unmounted) return;
+      if (status.websocket_supported && !getTrafficWsUrl().includes('.vercel.app')) {
+        connectWs();
+      } else {
+        startAdaptivePolling(status.recommended_poll_interval_ms || 15000);
+      }
+    };
+
+    initRealtime();
     return () => {
       unmounted = true;
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pollingTimer) clearInterval(pollingTimer);
       if (ws) ws.close();
     };
   }, []);
@@ -474,6 +512,7 @@ const MainLayout: React.FC = () => {
           geofenceEnabled={geofenceEnabled}
           onToggleGeofence={handleToggleGeofence}
           wsConnected={wsConnected}
+          realtimeMode={realtimeMode}
         />
 
         <CitizenReportModal

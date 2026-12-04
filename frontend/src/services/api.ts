@@ -53,6 +53,10 @@ function normalizeApiBase(raw?: string): string {
 const RAW_API_BASE = (import.meta as any).env?.VITE_API_BASE_URL as string | undefined;
 export const API_BASE = normalizeApiBase(RAW_API_BASE);
 
+export function isExternalWsConfigured(): boolean {
+  const explicitWs = (((import.meta as any).env?.VITE_WS_URL as string | undefined) || '').trim();
+  return Boolean(explicitWs) && !explicitWs.includes('.vercel.app');
+}
 export function getTrafficWsUrl(): string {
   const explicitWs = (((import.meta as any).env?.VITE_WS_URL as string | undefined) || '').trim().replace(/\/+$/, '');
   const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
@@ -573,6 +577,22 @@ export const api = {
     const res = await fetch(`${API_BASE}/smart-city/road-graph?limit=${limit}`);
     if (!res.ok) throw new Error('Erreur récupération graphe routier OSM');
     return res.json();
+  },
+
+  async getRealtimeStatus(): Promise<{ websocket_supported: boolean; mode: string; recommended_poll_interval_ms: number }> {
+    try {
+      const res = await fetch(`${API_BASE}/traffic/realtime-status`);
+      if (!res.ok) throw new Error('status error');
+      return res.json();
+    } catch {
+      const targetUrl = getTrafficWsUrl();
+      const isVercelWs = targetUrl.includes('.vercel.app');
+      return {
+        websocket_supported: !isVercelWs,
+        mode: isVercelWs ? 'HTTP_POLLING_SERVERLESS' : 'WEBSOCKET_NATIVE',
+        recommended_poll_interval_ms: 15000
+      };
+    }
   },
 
   async queryMobilityAssistant(question: string): Promise<any> {
