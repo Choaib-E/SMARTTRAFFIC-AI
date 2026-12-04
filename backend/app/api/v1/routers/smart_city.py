@@ -3,13 +3,14 @@ import sqlite3
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from data_engineering.dataset_manager import verify_and_build_catalog, selective_download_dataset
 from data_engineering.data_quality import run_data_quality_suite
 from bigdata.kafka.kafka_streaming import get_kafka_pipeline
 from machine_learning.risk.accident_risk import compute_road_risk_index
 from machine_learning.vision.traffic_cv_analyzer import get_computer_vision_capability
+from backend.app.api.deps import get_current_admin, get_current_user, oauth2_scheme
 from backend.app.database.postgis import get_postgis_service
 from backend.app.services.air_quality_service import get_air_quality_service
 from backend.app.services.tomtom_client import get_tomtom_client
@@ -44,14 +45,17 @@ async def get_data_catalog():
 
 
 @router.post("/data-verify")
-async def verify_data_catalog():
-    """Recalcule les checksums SHA-256, tailles et statuts de validation."""
+async def verify_data_catalog(current_admin: dict = Depends(get_current_admin)):
+    """Recalcule les checksums SHA-256, tailles et statuts de validation (ADMIN requis)."""
     return verify_and_build_catalog(compute_hashes=True)
 
 
 @router.post("/data-download/{dataset_id}")
-async def trigger_selective_download(dataset_id: str):
-    """Téléchargement sélectif sécurisé d'un dataset avec contrôle disque et hash."""
+async def trigger_selective_download(
+    dataset_id: str,
+    current_admin: dict = Depends(get_current_admin),
+):
+    """Téléchargement sélectif sécurisé d'un dataset avec contrôle disque et hash (ADMIN requis)."""
     try:
         return await selective_download_dataset(dataset_id)
     except KeyError as ke:
@@ -61,8 +65,19 @@ async def trigger_selective_download(dataset_id: str):
 
 
 @router.get("/data-quality")
-async def get_data_quality_report(refresh: bool = False):
-    """Rapport déclaratif de qualité des données (15 règles sur 4 datasets)."""
+async def get_data_quality_report(
+    request: Request,
+    refresh: bool = False,
+    token: Optional[str] = Depends(oauth2_scheme),
+):
+    """Rapport déclaratif de qualité des données (recalcul live réservé ADMIN)."""
+    if refresh:
+        admin_override = request.app.dependency_overrides.get(get_current_admin)
+        if admin_override is not None:
+            admin_override()
+        else:
+            user = await get_current_user(token)
+            await get_current_admin(user)
     if refresh or not QUALITY_JSON.exists():
         return run_data_quality_suite()
     with open(QUALITY_JSON, "r", encoding="utf-8") as f:

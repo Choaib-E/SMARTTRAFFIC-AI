@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
+from backend.app.api.deps import get_current_admin
 
 client = TestClient(app)
 
@@ -124,11 +125,16 @@ def test_route_export_gpx_and_kml():
     assert "<kml" in kml_res.text and "<coordinates>" in kml_res.text
 
 def test_live_bigdata_telemetry_probe():
-    res = client.get("/api/admin/bigdata-telemetry")
-    assert res.status_code == 200
-    data = res.json()
-    assert "hdfs" in data and "live_verified" in data["hdfs"]
-    assert "yarn" in data and "live_verified" in data["yarn"]
-    assert "spark" in data and "live_verified" in data["spark"]
-    assert "hive" in data and "live_verified" in data["hive"]
+    assert client.get("/api/admin/bigdata-telemetry").status_code == 401
+    app.dependency_overrides[get_current_admin] = lambda: {"email": "admin@smarttraffic.ma", "role": "ADMIN"}
+    try:
+        res = client.get("/api/admin/bigdata-telemetry")
+        assert res.status_code == 200
+        data = res.json()
+        assert "hdfs" in data and "live_verified" in data["hdfs"]
+        assert "yarn" in data and "live_verified" in data["yarn"]
+        assert "spark" in data and "live_verified" in data["spark"]
+        assert "hive" in data and "live_verified" in data["hive"]
+    finally:
+        app.dependency_overrides.clear()
 

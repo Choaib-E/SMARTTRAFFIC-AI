@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-12-03T13:22:39.795076+00:00",
+  "architecture": "Spatial-GCN Message Passing (k=4) + MLP Regressor",
+  "graph_stats": {
+    "nodes_communes": 22,
+    "adjacency_density": 0.293,
+    "spatial_propagation_formula": "H = D^{-1/2}(A+I)D^{-1/2} * X_train"
+  },
+  "evaluation_split": "Chronologique (Train Lun-Jeu: 42,240 | Test Ven-Dim: 31,680)",
+  "metrics": {
+    "mae_minutes": 1.163,
+    "rmse_minutes": 1.547,
+    "r2_score": 0.7893,
+    "mape_pct": 19.02,
+    "speed_mae_kmh": 4.56
+  },
+  "production_status": "EXPERIMENTAL_BENCHMARK",
+  "honest_limitation": "Le jeu Waze historique est agrégé par paires O-D de 22 communes sans capteurs continus par segment routier. Le modèle GCN-MLP capte la propagation spatiale inter-communale mais reste comparé de façon transparente au champion tabulaire HistGradientBoosting avant toute mise en production."
+}

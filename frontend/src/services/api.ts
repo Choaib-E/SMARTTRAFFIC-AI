@@ -239,13 +239,23 @@ export const api = {
   },
 
   async getSystemStatus(): Promise<SystemStatus> {
-    const res = await fetch(`${API_BASE}/admin/system-status`);
+    const res = await fetch(`${API_BASE}/admin/system-status`, {
+      headers: authHeaders()
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Accès supervision réservé aux administrateurs (connectez-vous avec un compte ADMIN).');
+    }
     if (!res.ok) throw new Error('Erreur statut système');
     return res.json();
   },
 
   async getBigDataTelemetry(): Promise<any> {
-    const res = await fetch(`${API_BASE}/admin/bigdata-telemetry`);
+    const res = await fetch(`${API_BASE}/admin/bigdata-telemetry`, {
+      headers: authHeaders()
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Télémétrie cluster Big Data réservée aux administrateurs (compte ADMIN requis).');
+    }
     if (!res.ok) throw new Error('Erreur télémétrie Big Data');
     return res.json();
   },
@@ -346,9 +356,12 @@ export const api = {
   ): Promise<CitizenReportItem> {
     const res = await fetch(`${API_BASE}/traffic/reports/${reportId}/workflow`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Action workflow réservée aux opérateurs ADMIN authentifiés.');
+    }
     if (!res.ok) throw new Error('Erreur mise à jour workflow incident');
     return res.json();
   },
@@ -423,13 +436,24 @@ export const api = {
   },
 
   async verifyDataCatalog(): Promise<DataCatalogResponse> {
-    const res = await fetch(`${API_BASE}/smart-city/data-verify`, { method: 'POST' });
+    const res = await fetch(`${API_BASE}/smart-city/data-verify`, {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Recalcul SHA-256 réservé aux administrateurs (compte ADMIN requis).');
+    }
     if (!res.ok) throw new Error('Erreur vérification checksums datasets');
     return res.json();
   },
 
   async getDataQuality(refresh = false): Promise<DataQualityResponse> {
-    const res = await fetch(`${API_BASE}/smart-city/data-quality?refresh=${refresh}`);
+    const res = await fetch(`${API_BASE}/smart-city/data-quality?refresh=${refresh}`, {
+      headers: refresh ? authHeaders() : undefined
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Rafraîchissement live qualité réservé aux administrateurs (compte ADMIN requis).');
+    }
     if (!res.ok) throw new Error('Erreur récupération rapport qualité');
     return res.json();
   },

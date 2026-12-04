@@ -49,8 +49,8 @@ export const AdminPage: React.FC = () => {
         assigned_to: team || selectedTeamByReport[reportId] || 'Patrouille Centre'
       });
       setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-    } catch (e) {
-      console.error('Erreur workflow incident :', e);
+    } catch (e: any) {
+      setError(e?.message || 'Erreur mise à jour workflow incident');
     }
   };
 

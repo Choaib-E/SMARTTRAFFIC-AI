@@ -28,16 +28,15 @@
 
 ---
 
-## 2. Préparation des artefacts requis avant Push / Deploy
+## 2. Artefacts de données et modèles en production (~4.9 Mo)
 
-Attention au `.gitignore` du dépôt : les dossiers suivants ne sont pas suivis par défaut dans Git s’ils dépassent le périmètre source ou contiennent des jeux bruts :
-- `machine_learning/models/` (`0.53 Mo` : `traffic_model.joblib`, `metrics.json`, `gnn_benchmark.json`, `shap_global_summary.json`)
-- `dataset/processed/` (`~4.5 Mo` : Parquet trafic/météo/GTFS + JSON parkings/OSM/graphe routier)
-- `gtfs-tramway/` (`0.23 Mo` : arrêts, lignes et horaires `T1–T4`, `BW1–BW2`)
+Le `.gitignore` et le `.dockerignore` ont été affinés sur `deploy/production-readiness` afin de suivre **uniquement** les artefacts légers indispensables à l’inférence et aux API en production (`~4.9 Mo` au total), tout en continuant d’exclure les jeux bruts volumineux (`morocco-261126.osm.pbf` de `239 Mo`, CSV bruts Waze/Open-Meteo), les tampons runtime (`kafka_events_buffer.jsonl`), `mlflow.db*` et `.env*` :
+- `machine_learning/models/` (`~547 Ko` : `traffic_model.joblib`, `metrics.json`, `gnn_benchmark.json`, `shap_global_summary.json`)
+- `dataset/processed/` (`~4.0 Mo` : Parquet trafic/météo/GTFS + JSON parkings/OSM/graphe routier/accessibilité)
+- `dataset/analytics/*.parquet` (`~8.5 Ko`) et `dataset/raw/statistiqes_accidents_{2022,2023,2024}.xlsx` (`~27.6 Ko`)
+- `gtfs-tramway/*.txt` (`~234 Ko` : arrêts, tracés et horaires `T1–T4`, `BW1–BW2`)
 
-**Avant de déployer le backend via Docker ou Render** :
-1. **Option recommandée (Conteneur `Dockerfile.backend`)** : construire l’image Docker directement depuis le dépôt local contenant ces artefacts légers (`docker build -f Dockerfile.backend -t smarttraffic-backend .`) et la pousser sur un registry (GHCR / Docker Hub / Render Docker) — `.dockerignore` exclut automatiquement `.env`, `node_modules` et les lourds fichiers bruts (`*.osm.pbf`, `dataset/raw/`).
-2. **Option PaaS Git natif (`render.yaml`)** : si le déploiement se fait directement depuis GitHub sans Docker local, stocker ces ~6 Mo dans un bucket objet (R2/S3) récupéré au build ou versionner uniquement les JSON/modèles traités nécessaires (sans jamais commiter `.env` ni `.osm.pbf`).
+Ces fichiers sont ainsi disponibles aussi bien lors d’un déploiement Git natif (`render.yaml`) que dans le contexte de build Docker (`Dockerfile.backend`).
 
 ---
 

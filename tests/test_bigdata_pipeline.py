@@ -86,15 +86,21 @@ def test_hive_analytical_queries():
     print(" -> [SUCCÈS] 5 requêtes analytiques Hive validées.")
 
 def test_fastapi_bigdata_endpoint():
-    print("[TEST 7/7] Validation de l'endpoint FastAPI /admin/bigdata-telemetry...")
+    print("[TEST 7/7] Validation de l'endpoint FastAPI /admin/bigdata-telemetry (sécurisé ADMIN)...")
     from fastapi.testclient import TestClient
     from backend.app.main import app
+    from backend.app.api.deps import get_current_admin
     client = TestClient(app)
-    res = client.get("/api/admin/bigdata-telemetry")
-    assert res.status_code == 200, f"Erreur endpoint {res.status_code}"
-    data = res.json()
-    assert "hdfs" in data and "yarn" in data and "hive" in data and "mapreduce" in data
-    print(" -> [SUCCÈS] Endpoint REST Big Data opérationnel (HTTP 200).")
+    assert client.get("/api/admin/bigdata-telemetry").status_code == 401, "Devrait refuser l'accès anonyme"
+    app.dependency_overrides[get_current_admin] = lambda: {"email": "admin@smarttraffic.ma", "role": "ADMIN"}
+    try:
+        res = client.get("/api/admin/bigdata-telemetry")
+        assert res.status_code == 200, f"Erreur endpoint {res.status_code}"
+        data = res.json()
+        assert "hdfs" in data and "yarn" in data and "hive" in data and "mapreduce" in data
+    finally:
+        app.dependency_overrides.clear()
+    print(" -> [SUCCÈS] Endpoint REST Big Data sécurisé et opérationnel (401 anonyme / HTTP 200 ADMIN).")
 
 if __name__ == "__main__":
     print("=== [SmartTraffic AI] SUITE DE TESTS AUTOMATISÉS BIG DATA ===")

@@ -42,23 +42,34 @@ pnpm-debug.log*
 Thumbs.db
 desktop.ini
 
-# Datasets and large files (both dataset/ and untouched root copies)
-dataset/raw/
-dataset/processed/
+# Datasets and large raw files (keep lightweight processed production artifacts <=5MB)
+dataset/raw/*
+!dataset/raw/statistiqes_accidents_*.xlsx
 Dataset for traffic analysis in Casablanca, Morocco/
-gtfs-tramway/
 *.osm.pbf
 *.parquet
+!dataset/analytics/*.parquet
+!dataset/processed/*.parquet
+!dataset/processed/gtfs/*.parquet
+!dataset/processed/weather/*.parquet
+!dataset/processed/traffic/day_of_week=*/*.parquet
 *.parquet.crc
 *.csv
 *.xlsx
+!dataset/raw/statistiqes_accidents_*.xlsx
 *.xls
 *.zip
+dataset/processed/kafka_events_buffer.jsonl
+gtfs-tramway/*
+!gtfs-tramway/*.txt
 
-# Machine learning artifacts
+# Machine learning artifacts (keep inference champion model & JSON summaries)
 machine_learning/models/*
 !machine_learning/models/.gitkeep
+!machine_learning/models/*.json
+!machine_learning/models/traffic_model.joblib
 *.joblib
+!machine_learning/models/traffic_model.joblib
 *.pkl
 *.pickle
 *.onnx

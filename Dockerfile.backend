@@ -31,6 +31,7 @@ COPY machine_learning/ ./machine_learning/
 COPY gtfs-tramway/ ./gtfs-tramway/
 COPY dataset/processed/ ./dataset/processed/
 COPY dataset/analytics/ ./dataset/analytics/
+COPY dataset/raw/statistiqes_accidents_*.xlsx ./dataset/raw/
 COPY dataset/datasets_catalog.json ./dataset/datasets_catalog.json
 
 ENV PORT=8000

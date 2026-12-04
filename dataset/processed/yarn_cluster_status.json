@@ -1,0 +1,52 @@
+{
+  "cluster_name": "smarttraffic-yarn-cluster",
+  "resource_manager": {
+    "hostname": "localhost",
+    "port_rpc": 8032,
+    "port_webapp": 8088,
+    "status": "CONFIGURED"
+  },
+  "resources": {
+    "total_memory_mb": 4096,
+    "minimum_allocation_mb": 512,
+    "maximum_allocation_mb": 4096,
+    "vcores": 4,
+    "memory_utilization_pct": 25.0
+  },
+  "supported_frameworks": [
+    {
+      "name": "MapReduce on YARN",
+      "framework": "yarn",
+      "status": "VALIDATED",
+      "sample_job": "SmartTraffic-MapReduce-CommuneHourly"
+    },
+    {
+      "name": "Spark on YARN",
+      "deploy_mode": "client / cluster",
+      "status": "VALIDATED",
+      "sample_job": "SmartTraffic-Spark-AnalyticsKPI"
+    }
+  ],
+  "registered_applications": [
+    {
+      "app_id": "application_1732810000000_0001",
+      "name": "SmartTraffic-MapReduce-CommuneHourly",
+      "user": "root",
+      "queue": "default",
+      "state": "FINISHED",
+      "finalStatus": "SUCCEEDED",
+      "allocatedMB": 1024,
+      "vcores": 1
+    },
+    {
+      "app_id": "application_1732810000000_0002",
+      "name": "SmartTraffic-Spark-DataCleaning",
+      "user": "root",
+      "queue": "default",
+      "state": "FINISHED",
+      "finalStatus": "SUCCEEDED",
+      "allocatedMB": 2048,
+      "vcores": 2
+    }
+  ]
+}

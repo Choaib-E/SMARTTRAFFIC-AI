@@ -1,0 +1,508 @@
+{
+  "generated_at": "2026-12-03T13:16:06.993687+00:00",
+  "source": "OpenStreetMap PBF (balises wheelchair, tactile_paving, elevator)",
+  "total_documented_points": 50,
+  "note": "Seuls les lieux explicitement renseignés par les contributeurs OSM sont listés. L'absence de balise ne signifie pas accessibilité confirmée.",
+  "points": [
+    {
+      "osm_id": "node/516618742",
+      "name": "La Sqala",
+      "category": "restaurant",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.602848,
+      "lon": -7.619212,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/1848408214",
+      "name": "Marjane",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.574692,
+      "lon": -7.708105,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/1852472956",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.575538,
+      "lon": -7.70706,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/1852472957",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.575735,
+      "lon": -7.706802,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2102250048",
+      "name": "Don Camilo",
+      "category": "restaurant",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.587649,
+      "lon": -7.612959,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2121544766",
+      "name": "La Maison Du Piano",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.589949,
+      "lon": -7.61436,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2121564108",
+      "name": "Alpha 55",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.588987,
+      "lon": -7.618344,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2429582026",
+      "name": "Casa Port الدار البيضاء الميناء",
+      "category": "station",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.599382,
+      "lon": -7.612313,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2777458157",
+      "name": "Garibaldi",
+      "category": "cafe",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.601513,
+      "lon": -7.633049,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2815126356",
+      "name": "Chawarma Nour esham شاورما نور الشام",
+      "category": "restaurant",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.601144,
+      "lon": -7.634303,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/2880503245",
+      "name": "Pharmacie Kawnouka",
+      "category": "pharmacy",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.611693,
+      "lon": -7.480976,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/3797205281",
+      "name": "Manzil Hotel",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.600628,
+      "lon": -7.58078,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/4100233491",
+      "name": "Noiraud",
+      "category": "facility",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.589068,
+      "lon": -7.629448,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/4387309937",
+      "name": "CNSS",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.600809,
+      "lon": -7.632465,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/4438842189",
+      "name": "ستاربكس",
+      "category": "cafe",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.576784,
+      "lon": -7.705931,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/4486728186",
+      "name": "Centre de rein moulay youssef",
+      "category": "doctors",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.601407,
+      "lon": -7.632564,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/4881665024",
+      "name": "cafe",
+      "category": "cafe",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.596102,
+      "lon": -7.676735,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/5657167238",
+      "name": "Marjane Market مرجان ماركت",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.587907,
+      "lon": -7.612525,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/5657171554",
+      "name": "Marjane مرجان",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.59444,
+      "lon": -7.608675,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/6345330800",
+      "name": "Café Le Lac",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.601218,
+      "lon": -7.638848,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/6345330801",
+      "name": "Attijariwafa bank التجاري وفا بنك",
+      "category": "bank",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.600664,
+      "lon": -7.638116,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/6567406902",
+      "name": "BİM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.518945,
+      "lon": -7.644485,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/7332876866",
+      "name": "Étoile Hydraulique",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.598253,
+      "lon": -7.583825,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/8329069391",
+      "name": "Heberfacile",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.588004,
+      "lon": -7.633373,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/8596946436",
+      "name": "passage1",
+      "category": "crossing",
+      "wheelchair": "unknown",
+      "tactile_paving": "yes",
+      "lat": 33.505798,
+      "lon": -7.547117,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/8758625991",
+      "name": "driving_school",
+      "category": "driving_school",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.593717,
+      "lon": -7.606895,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/8758625993",
+      "name": "Hôtel Radisson",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.593459,
+      "lon": -7.60811,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/8764590467",
+      "name": "Centre Visite Technique Essaada",
+      "category": "vehicle_inspection",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.513127,
+      "lon": -7.629473,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/10543128126",
+      "name": "Boulangerie pâtisserie Makka",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.553041,
+      "lon": -7.577578,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/11107729603",
+      "name": "Café pizzeria",
+      "category": "cafe",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.588978,
+      "lon": -7.628642,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/11220954101",
+      "name": "حديقة الجامعة العربية",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.589202,
+      "lon": -7.623625,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/11446095132",
+      "name": "Sartorini",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.588447,
+      "lon": -7.629053,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/11822391928",
+      "name": "Niya",
+      "category": "restaurant",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.588697,
+      "lon": -7.632462,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12048189449",
+      "name": "Marjane",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.585902,
+      "lon": -7.593057,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12048204119",
+      "name": "Electroplanet",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.586141,
+      "lon": -7.592935,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12085905194",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.582088,
+      "lon": -7.566191,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12085905195",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.582118,
+      "lon": -7.566412,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12085905196",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.581994,
+      "lon": -7.566248,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12113438328",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.588179,
+      "lon": -7.63854,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12187350209",
+      "name": "Casa Port الدار البيضاء الميناء",
+      "category": "stop_position",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.599233,
+      "lon": -7.611642,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12188302082",
+      "name": "Casa Port",
+      "category": "station",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.598992,
+      "lon": -7.612029,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12475046211",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.587783,
+      "lon": -7.638731,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/12554491823",
+      "name": "Bouchain doukali",
+      "category": "facility",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.5631,
+      "lon": -7.59367,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13003878511",
+      "name": "Laboratoire Roma d'Analyses Médicales",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.571147,
+      "lon": -7.612949,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13006074098",
+      "name": "Groupe Akdital",
+      "category": "hospital",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.560681,
+      "lon": -7.629328,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13006224322",
+      "name": "Service des mines casa nord",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.597451,
+      "lon": -7.603302,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13426862218",
+      "name": "Point PMR OSM",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.603926,
+      "lon": -7.530219,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13920019374",
+      "name": "Hyatt Regency Casablanca",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.596087,
+      "lon": -7.618828,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13965919346",
+      "name": "ASIE'TTE",
+      "category": "restaurant",
+      "wheelchair": "limited",
+      "tactile_paving": "unknown",
+      "lat": 33.583507,
+      "lon": -7.6275,
+      "source": "OpenStreetMap PBF"
+    },
+    {
+      "osm_id": "node/13977757515",
+      "name": "Salesforce",
+      "category": "facility",
+      "wheelchair": "yes",
+      "tactile_paving": "unknown",
+      "lat": 33.608476,
+      "lon": -7.624631,
+      "source": "OpenStreetMap PBF"
+    }
+  ]
+}

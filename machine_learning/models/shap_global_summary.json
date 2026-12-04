@@ -1,0 +1,68 @@
+{
+  "model": "Hist_Gradient_Boosting",
+  "explainer": "shap.TreeExplainer",
+  "sample_size": 500,
+  "expected_value_min": 7.632,
+  "top_features": [
+    {
+      "feature": "distance_km",
+      "mean_abs_shap_min": 2.6065
+    },
+    {
+      "feature": "cos_hour",
+      "mean_abs_shap_min": 0.1994
+    },
+    {
+      "feature": "commune_orig_Assoukhour Assawda",
+      "mean_abs_shap_min": 0.1944
+    },
+    {
+      "feature": "sin_hour",
+      "mean_abs_shap_min": 0.1754
+    },
+    {
+      "feature": "free_flow_time_min",
+      "mean_abs_shap_min": 0.147
+    },
+    {
+      "feature": "commune_orig_Moulay Youssef",
+      "mean_abs_shap_min": 0.1301
+    },
+    {
+      "feature": "commune_orig_Sidi Belyout",
+      "mean_abs_shap_min": 0.1287
+    },
+    {
+      "feature": "commune_orig_Mers Sultan",
+      "mean_abs_shap_min": 0.1032
+    },
+    {
+      "feature": "commune_orig_Anfa",
+      "mean_abs_shap_min": 0.0998
+    },
+    {
+      "feature": "commune_orig_Echchallalate",
+      "mean_abs_shap_min": 0.0861
+    },
+    {
+      "feature": "commune_orig_El Maarif",
+      "mean_abs_shap_min": 0.0839
+    },
+    {
+      "feature": "commune_orig_Ain Chock",
+      "mean_abs_shap_min": 0.0697
+    },
+    {
+      "feature": "sin_day",
+      "mean_abs_shap_min": 0.0545
+    },
+    {
+      "feature": "commune_orig_Hay Hassani",
+      "mean_abs_shap_min": 0.0521
+    },
+    {
+      "feature": "commune_orig_Hay Mohammadi",
+      "mean_abs_shap_min": 0.0515
+    }
+  ]
+}

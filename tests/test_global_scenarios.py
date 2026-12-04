@@ -20,6 +20,7 @@ import sys
 import json
 import urllib.request
 import urllib.parse
+import urllib.error
 
 BACKEND_BASE = "http://127.0.0.1:8000/api"
 
@@ -141,9 +142,16 @@ def test_data_integrity_and_telemetry():
     assert len(flow["segments"][0]["coordinates"]) >= 20, "Segments doivent suivre les géométries OSM réelles"
     inc = get_json("/traffic/incidents")
     assert all(i["source_type"] != "LIVE" for i in inc)
-    st = get_json("/admin/system-status")
-    assert st["machine_learning"]["accuracy_r2"] == 0.8697
-    assert st["providers"]["tomtom_traffic"]["api_key_configured"] is False
+    metrics = get_json("/predictions/models-metrics")
+    champ = metrics.get("champion_model", "Hist_Gradient_Boosting")
+    assert metrics["models_comparison"][champ]["r2_score"] == 0.8697
+    # Vérifier le verrouillage de /admin/system-status sans jeton ADMIN
+    req = urllib.request.Request(f"{BACKEND_BASE}/admin/system-status")
+    try:
+        urllib.request.urlopen(req, timeout=10)
+        raise AssertionError("/admin/system-status aurait dû retourner HTTP 401 sans authentification")
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 401, f"Attendu 401 sur /admin/system-status sans token, obtenu {exc.code}"
 
 
 def test_analytics_and_forecast():

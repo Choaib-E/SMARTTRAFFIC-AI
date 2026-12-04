@@ -8,13 +8,18 @@ import httpx
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, Depends
+from backend.app.api.deps import get_current_admin
 from backend.app.core.config import settings
 from backend.app.database.mongodb import get_database
 from backend.app.services.tomtom_client import get_tomtom_client
 from backend.app.services.routing_service import get_routing_service
 from bigdata.kafka.kafka_streaming import get_kafka_pipeline
 
-router = APIRouter(prefix="/admin", tags=["Administration & Monitoring Système"])
+router = APIRouter(
+    prefix="/admin",
+    tags=["Administration & Monitoring Système"],
+    dependencies=[Depends(get_current_admin)],
+)
 
 async def _probe_http_json_timed(urls: list[str], timeout: float = 1.2) -> tuple[dict | None, float | None]:
     async with httpx.AsyncClient(timeout=timeout) as client:

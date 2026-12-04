@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
+from backend.app.api.deps import get_current_admin
 
 client = TestClient(app)
 
@@ -16,9 +17,15 @@ def test_root():
     assert data["status"] == "OPERATIONAL"
 
 def test_admin_health():
-    res = client.get("/api/admin/health")
-    assert res.status_code == 200
-    assert res.json()["status"] == "HEALTHY"
+    res_unauth = client.get("/api/admin/health")
+    assert res_unauth.status_code == 401
+    app.dependency_overrides[get_current_admin] = lambda: {"email": "admin@smarttraffic.ma", "role": "ADMIN"}
+    try:
+        res = client.get("/api/admin/health")
+        assert res.status_code == 200
+        assert res.json()["status"] == "HEALTHY"
+    finally:
+        app.dependency_overrides.clear()
 
 def test_traffic_flow():
     res = client.get("/api/traffic/flow")

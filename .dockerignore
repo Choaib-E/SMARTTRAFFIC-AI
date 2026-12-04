@@ -19,8 +19,9 @@ frontend/dist
 logs/
 backups/
 *.osm.pbf
-dataset/raw/
+dataset/raw/*
+!dataset/raw/statistiqes_accidents_*.xlsx
 Dataset for traffic analysis in Casablanca, Morocco/
-*.xlsx
-*.xls
 *.zip
+/open-meteo-*.csv
+/statistiqes_accidents_*.xlsx

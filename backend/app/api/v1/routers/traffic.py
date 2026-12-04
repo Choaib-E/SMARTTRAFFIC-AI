@@ -14,6 +14,7 @@ from backend.app.models.schemas import (
     WhatIfSimulationResponse,
     ImpactedRoadSegment
 )
+from backend.app.api.deps import get_current_admin
 from backend.app.services.tomtom_client import get_tomtom_client, TomTomClient
 from backend.app.services.citizen_reports_service import get_citizen_reports_service, CitizenReportsService
 
@@ -100,11 +101,14 @@ async def vote_citizen_report(
 async def update_citizen_report_workflow(
     report_id: str,
     payload: ReportWorkflowUpdateRequest,
+    current_admin: dict = Depends(get_current_admin),
     service: CitizenReportsService = Depends(get_citizen_reports_service)
 ):
     """
-    Supervision opérateur : vérification, affectation d'une équipe et suivi du temps de résolution.
+    Supervision opérateur (ADMIN requis) : vérification, affectation d'une équipe et suivi du temps de résolution.
     """
+    if not payload.verified_by and current_admin.get("email"):
+        payload.verified_by = str(current_admin["email"])
     try:
         return await service.update_workflow(report_id, payload)
     except KeyError:

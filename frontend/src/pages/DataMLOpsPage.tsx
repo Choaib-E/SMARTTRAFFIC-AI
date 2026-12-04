@@ -34,6 +34,7 @@ import { DataOriginBadge, HudPanel } from '../components/ui';
 export const DataMLOpsPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<DataCatalogResponse | null>(null);
   const [quality, setQuality] = useState<DataQualityResponse | null>(null);
   const [shap, setShap] = useState<ShapSummaryResponse | null>(null);
@@ -72,10 +73,13 @@ export const DataMLOpsPage: React.FC = () => {
 
   const verifySha = async () => {
     setVerifying(true);
+    setVerifyError(null);
     try {
       const [c, q] = await Promise.all([api.verifyDataCatalog(), api.getDataQuality(true)]);
       setCatalog(c);
       setQuality(q);
+    } catch (e: any) {
+      setVerifyError(e?.message || 'Erreur vérification administrateur');
     } finally {
       setVerifying(false);
     }
@@ -94,6 +98,11 @@ export const DataMLOpsPage: React.FC = () => {
   return (
     <div className="space-y-4 pb-24 md:pb-6">
       {/* Header */}
+      {verifyError && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          {verifyError}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-white dark:bg-[#070d1c]/95 px-4 py-3.5 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white">
