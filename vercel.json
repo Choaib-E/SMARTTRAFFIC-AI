@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://smarttraffic-backend.onrender.com/api/$1"
+      "destination": "https://smarttrafficai2-98cxv8hn.back4.app/api/$1"
     },
     {
       "source": "/(.*)",
