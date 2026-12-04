@@ -53,8 +53,13 @@ Ces fichiers sont ainsi disponibles aussi bien lors d’un déploiement Git nati
    ```
 5. Copier l’URI `mongodb+srv://...` dans la variable secrète `MONGO_URI` du backend (`dnspython` + `certifi` sont inclus dans `backend/requirements.txt`).
 
-### Étape B — Backend FastAPI (Render ou VPS Docker)
-1. Connecter le dépôt GitHub sur Render (`render.yaml`) ou lancer `Dockerfile.backend` derrière Nginx/Caddy/Traefik HTTPS.
+### Étape B — Backend FastAPI (Back4app Containers, Render ou VPS Docker)
+- **Back4app Containers (Offre Free `0 $`, sans carte bancaire)** :
+  - **Build Method** : `Dockerfile` (`Dockerfile` présent à la racine du dépôt).
+  - **Root Directory** : `.` *(laisser racine, **ne PAS** mettre `./backend` car les modules `bigdata`, `data_engineering`, `machine_learning`, `gtfs-tramway` et `dataset` sont à la racine)*.
+  - **Port** : `8080` (écouté dynamiquement via `${PORT:-8080}`).
+  - **Limites réelles Back4app Free** : `256 Mo RAM`, `0.25 vCPU`, `100 Go/mois`, **conteneur temporaire / durée de disponibilité limitée par déploiement** (non permanent 24/7 sans passage en offre payante ~`5 $/mois`).
+- **Render (`render.yaml`, Offre Free `0 $`)** : connecter le dépôt GitHub (`deploy/production-readiness`) avec `runtime: docker` (`Dockerfile.backend`) ou lancer sur VPS Docker derrière Nginx/Caddy/Traefik HTTPS.
 2. Configurer les variables secrètes dans le tableau de bord hébergeur (modèle `.env.production.example`) :
    - `ENVIRONMENT=production`
    - `JWT_SECRET_KEY=<secret >= 32 octets généré hors Git>`
