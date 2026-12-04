@@ -1,16 +1,16 @@
-# Configuration Déploiement Render pour Backend FastAPI & Modèle ML
+# Configuration Déploiement Render Docker pour Backend FastAPI & Modèle ML
 services:
   - type: web
     name: smarttraffic-backend
-    env: python
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    dockerContext: .
     region: frankfurt
     plan: free
-    buildCommand: "pip install -r backend/requirements.txt"
-    startCommand: "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /api/health
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.0
+      - key: PORT
+        value: "10000"
       - key: PROJECT_NAME
         value: "SmartTraffic AI Casablanca"
       - key: ENVIRONMENT
