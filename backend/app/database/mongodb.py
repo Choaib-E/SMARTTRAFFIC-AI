@@ -13,12 +13,19 @@ db_context = MongoDB()
 async def connect_to_mongo():
     logger.info("Connexion à MongoDB...")
     try:
-        db_context.client = AsyncIOMotorClient(
-            settings.MONGO_URI,
-            serverSelectionTimeoutMS=5000,
-            maxPoolSize=50,
-            minPoolSize=5
-        )
+        client_kwargs = {
+            "serverSelectionTimeoutMS": 5000,
+            "maxPoolSize": 50,
+            "minPoolSize": 5,
+        }
+        uri = settings.MONGO_URI
+        if uri.startswith("mongodb+srv://") or "tls=true" in uri.lower() or "ssl=true" in uri.lower():
+            try:
+                import certifi
+                client_kwargs["tlsCAFile"] = certifi.where()
+            except ImportError:
+                pass
+        db_context.client = AsyncIOMotorClient(uri, **client_kwargs)
         # Test de connectivité
         await db_context.client.admin.command('ping')
         db_context.db = db_context.client[settings.MONGO_DATABASE]

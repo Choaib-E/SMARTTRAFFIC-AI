@@ -26,7 +26,7 @@ import { DataMLOpsPage } from './pages/DataMLOpsPage';
 import { DigitalTwinPage } from './pages/DigitalTwinPage';
 import { TrafficSimulatorPage } from './pages/TrafficSimulatorPage';
 import { TrafficHeatmapPage } from './pages/TrafficHeatmapPage';
-import { api } from './services/api';
+import { api, getTrafficWsUrl } from './services/api';
 import {
   TrafficFlowResponse,
   IncidentItem,
@@ -150,8 +150,7 @@ const MainLayout: React.FC = () => {
     const connectWs = () => {
       if (unmounted) return;
       try {
-        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${proto}//${window.location.host}/api/traffic/ws`;
+        const wsUrl = getTrafficWsUrl();
         ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {
@@ -179,11 +178,11 @@ const MainLayout: React.FC = () => {
                 read: false,
                 actionTab: 'map'
               });
-            } else if (msg.event === 'REPORT_VOTE_UPDATED' && msg.payload) {
+            } else if ((msg.event === 'REPORT_VOTE_UPDATED' || msg.event === 'REPORT_WORKFLOW_UPDATED') && msg.payload) {
               const updated: CitizenReportItem = msg.payload;
               setCitizenReports((prev) =>
-                updated.status === 'ACTIVE'
-                  ? prev.map((r) => (r.id === updated.id ? updated : r))
+                updated.status !== 'RESOLVED' && updated.status !== 'EXPIRED'
+                  ? [updated, ...prev.filter((r) => r.id !== updated.id)]
                   : prev.filter((r) => r.id !== updated.id)
               );
             }

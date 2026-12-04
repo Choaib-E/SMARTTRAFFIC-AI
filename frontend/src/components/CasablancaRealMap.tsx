@@ -353,7 +353,7 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
         pitch: viewDimension === '3d' ? 52 : 0,
         bearing: viewDimension === '3d' ? -14 : 0,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
-        antialias: true
+        canvasContextAttributes: { antialias: true }
       });
 
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');

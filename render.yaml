@@ -15,5 +15,27 @@ services:
         value: "SmartTraffic AI Casablanca"
       - key: ENVIRONMENT
         value: production
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: MONGO_DATABASE
+        value: smarttraffic_db
+      - key: MONGO_URI
+        sync: false
       - key: CORS_ORIGINS
         value: "[\"https://smarttraffic-ai.vercel.app\", \"http://localhost:3000\", \"http://127.0.0.1:3000\"]"
+      - key: CORS_ORIGIN_REGEX
+        value: "https://smarttraffic-.*\\.vercel\\.app"
+      - key: TOMTOM_API_KEY
+        sync: false
+      - key: KAFKA_BOOTSTRAP_SERVERS
+        sync: false
+      - key: HDFS_WEB_URL
+        sync: false
+      - key: YARN_RM_URL
+        sync: false
+      - key: SPARK_MASTER
+        sync: false

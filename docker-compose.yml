@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-smarttraffic_admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-LA5BefIMM1_QYI_oUocmFHMcISJQS5jv}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-CHANGE_ME_SET_IN_ENV}
       MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-smarttraffic_db}
     ports:
       - "127.0.0.1:${MONGO_HOST_PORT:-27018}:27017"
@@ -93,7 +93,7 @@ services:
     env_file:
       - .env
     environment:
-      - MONGO_URI=mongodb://${MONGO_ROOT_USERNAME:-smarttraffic_admin}:${MONGO_ROOT_PASSWORD:-LA5BefIMM1_QYI_oUocmFHMcISJQS5jv}@mongodb:27017/${MONGO_DATABASE:-smarttraffic_db}?authSource=admin
+      - MONGO_URI=mongodb://${MONGO_ROOT_USERNAME:-smarttraffic_admin}:${MONGO_ROOT_PASSWORD:-CHANGE_ME_SET_IN_ENV}@mongodb:27017/${MONGO_DATABASE:-smarttraffic_db}?authSource=admin
       - HDFS_NAMENODE_URL=hdfs://namenode:9000
       - HDFS_WEB_URL=http://namenode:50070
       - YARN_RM_URL=http://resourcemanager:8088

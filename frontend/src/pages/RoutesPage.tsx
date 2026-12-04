@@ -30,7 +30,7 @@ import {
   TrainFront,
   Volume2
 } from 'lucide-react';
-import { api } from '../services/api';
+import { api, API_BASE } from '../services/api';
 import {
   RouteResponse,
   LocationSuggestion,
@@ -502,7 +502,7 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
   const handleExportRoute = async (format: 'gpx' | 'kml') => {
     setExportingFormat(format);
     try {
-      const res = await fetch(`/api/routes/export/${format}`, {
+      const res = await fetch(`${API_BASE}/routes/export/${format}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

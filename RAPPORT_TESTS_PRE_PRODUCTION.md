@@ -1,6 +1,6 @@
 # RAPPORT DES TESTS PRÉ-PRODUCTION — SMARTTRAFFIC AI
 
-> **Branche auditée** : `finalization/pre-production-ready` (points de restauration : tags `pre-finalization-backup-8c954cc`, `pre-final-audit-717eed4`)  
+> **Branche auditée** : `deploy/production-readiness` (base : `finalization/pre-production-ready` @ `65aff2d`, points de restauration : `pre-finalization-backup-8c954cc`, `pre-final-audit-717eed4`)  
 > **Décision d’hébergement** : **EN ATTENTE DE VALIDATION UTILISATEUR** (aucun déploiement automatique déclenché)
 
 ---
@@ -9,8 +9,8 @@
 
 | Catégorie de test | Commande / Outil utilisé | Statut | Résultat exact observé |
 |---|---|---|---|
-| **Compilation Frontend (TypeScript + Vite)** | `cd frontend ; npm run build` | **PASS** | `tsc && vite build` terminé avec code `0` en `24.51s` (`3 187` modules transformés, `dist/` généré) |
-| **Suite Pytest Backend & Smart City** | `python -m pytest tests/test_backend_api.py tests/test_smart_city_endpoints.py tests/test_smart_city_evolution.py -v` | **PASS** | `27 passed, 1 warning` en `35.47s` (hors sandbox réseau pour OSRM ; dans le sandbox sans DNS, 2 tests OSRM échouent comme attendu) |
+| **Compilation Frontend (TypeScript + Vite)** | `cd frontend ; npm run build` | **PASS** | `tsc && vite build` terminé avec code `0` en `8.32s` (`3 187` modules transformés avec `maplibre-gl@^5.24.1`, `dist/` généré) |
+| **Suite Pytest Backend & Smart City** | `python -m pytest tests/test_backend_api.py tests/test_smart_city_endpoints.py tests/test_smart_city_evolution.py -v` | **PASS** | `27 passed, 1 warning` en `13.08s` (hors sandbox réseau pour OSRM) |
 | **Tests E2E HTTP (Direct `:8000` & Proxy `:3000`)** | `python tests/test_e2e_endpoints.py` | **PASS** | `10/10` vérifications HTTP `200 OK` (Health, Flow, Incidents, Summary, Weather, Prediction, Metrics, Routes, Transit) |
 | **Scénarios Fonctionnels Globaux** | `python tests/test_global_scenarios.py` | **PASS** | Tous les scénarios réussis (Casablanca ML, 5 villes mondiales OSRM, Voiture/Vélo/Marche, Waypoints, Photon/POI, GTFS/OSM, Analytique 22 communes) |
 | **Suite Big Data (Hadoop/YARN/Spark/Hive)** | `python tests/test_bigdata_pipeline.py` | **PASS** | `7/7` tests réussis + télémétrie `/api/admin/bigdata-telemetry` (`HTTP 200`, `hdfs_live`, `yarn_live`, `spark_live`, `hive_live` actifs) |
@@ -19,7 +19,7 @@
 | **Service des 12 Images Casablanca (`/images/*`)** | Requête HTTP `http://127.0.0.1:3000/images/*` + vérification `frontend/dist/images/` | **PASS** | `12/12` en `HTTP 200` (`image1.avif` à `image12.jpg`), présentes dans `dist/images/` |
 | **Audit Sécurité API & Latence (sonde HTTP)** | Sonde Python sur `:8000` (`auth`, erreurs `401/404/422`, temps de réponse) | **PASS** | Latences mesurées de `1.3 ms` (`/favorites` non auth `401`) à `223.2 ms` (`/traffic/flow`) ; forçage `role="USER"` sur `/register` validé ; mauvais mot de passe retourne `HTTP 401` |
 | **Conteneurs Docker & Base MongoDB** | `docker ps -a` + connexion Motor `:27018` | **PASS** | `smarttraffic-mongodb` (`Up (healthy)`), `smarttraffic-hadoop-spark` (`Up (healthy)`), collections `users`, `analytics_communes_kpi`, `analytics_city_hourly` |
-| **Audit Dépendances Frontend (`npm audit`)** | `cd frontend ; npm audit --omit=dev` | **FAIL** | `1` vulnérabilité **critique** détectée : `maplibre-gl <5.24.1` (`GHSA-jrc7-96c5-q579`, XSS Sanitizer Bypass dans `DOM.sanitize()`), correctif disponible via rupture majeure `maplibre-gl@6.20.0` |
+| **Audit Dépendances Frontend (`npm audit`)** | `cd frontend ; npm audit --omit=dev` | **PASS** | **`found 0 vulnerabilities`** après montée de `maplibre-gl` vers **`^5.24.1`** (`GHSA-jrc7-96c5-q579` corrigée) et adaptation `canvasContextAttributes: { antialias: true }` |
 | **Inspection Visuelle Navigateur Multi-Écrans (`1920`, `1440`, `1024`, `768`, `430`, `390`, `360 px`)** | Sous-agent `browser` (`chrome_devtools` MCP) & vérification Playwright | **NOT TESTED** | `BLOCKED` : `chrome_devtools` n’a pas trouvé `DevToolsActivePort` (`Chrome` remote debugging inactif) et `playwright` n’est pas installé (`playwright: False`). Rendu visuel réel non capturé automatiquement |
 | **Tests de Charge / Stress Production** | Non exécuté (Locust / k6 absents) | **NOT TESTED** | Aucun test de montée en charge concurrente exécuté |
 | **PostgreSQL/PostGIS, Kafka & Airflow en cluster actif** | Inspection services & connecteurs | **NOT TESTED** | Modules fonctionnant via replis locaux vérifiés (`Haversine`, tampon JSONL, DAG statique), sans serveurs PostGIS/Kafka/Airflow démarrés |
@@ -51,10 +51,10 @@
 
 ## 3. Risques restants & Tests non réalisés
 
-1. **Vulnérabilité `maplibre-gl` (`GHSA-jrc7-96c5-q579`) — Statut `FAIL`** : Version installée `4.7.1` (< `5.24.1`). Mitigation partielle appliquée via `escapeHtml(...)` sur nos popups, mais une mise à niveau majeure vers `maplibre-gl@^6.20.0` (suivie d’un re-test complet des scènes 2D/3D) reste recommandée avant exposition publique.
-2. **Absence de vérification visuelle automatisée en navigateur réel — Statut `NOT TESTED`** : Les corrections responsive (`1920`, `1440`, `1024`, `768`, `430`, `390`, `360 px`) et le rendu Satellite Hybride sans `API KEY REQUIRED` ont été vérifiés par compilation TS, tests HTTP de tuiles et inspection statique des classes CSS, mais **pas** via capture d’écran automatisée dans Chrome/Playwright (inactif dans l’environnement).
-3. **Mots de passe par défaut Docker dev (`docker-compose.yml`)** : À remplacer impérativement par des secrets injectés hors Git avant déploiement.
-4. **Protection des routes `/api/admin/*` et `/api/smart-city/data-*`** : Actuellement accessibles sans token `ADMIN` ; prévoir un verrouillage `Depends(get_current_admin)` si exposées publiquement.
+1. **Vulnérabilité `maplibre-gl` (`GHSA-jrc7-96c5-q579`) — RÉSOLUE (`PASS`)** : Mise à niveau effectuée vers `maplibre-gl@^5.24.1` (version 5.x avec correctif rétroporté, confirmé par `npm audit --omit=dev` → `0 vulnerabilities`) et adaptation de [CasablancaRealMap.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/components/CasablancaRealMap.tsx) (`canvasContextAttributes: { antialias: true }`).
+2. **Absence de vérification visuelle automatisée en navigateur réel — Statut `NOT TESTED / BLOCKED`** : Le sous-agent `browser` (`chrome_devtools`) a signalé `BLOCKED` faute de processus Chrome lancé avec débogage distant (`DevToolsActivePort` introuvable) et Playwright est absent. Vérification visuelle humaine requise dans Chrome/Mobile avant mise en production finale.
+3. **Secrets Docker & variables d’hébergement — DURCI (`docker-compose.yml` nettoyé)** : Le mot de passe par défaut dans `docker-compose.yml` a été remplacé par `CHANGE_ME_SET_IN_ENV` ; définir impérativement `JWT_SECRET_KEY` et `MONGO_URI` (Atlas) dans les secrets Vercel/Render lors du déploiement.
+4. **Protection des routes `/api/admin/*`, `PATCH /api/traffic/reports/{id}/workflow` et `/api/smart-city/data-*`** : Actuellement laissées accessibles pour l’interface Supervision ; prévoir un verrouillage `Depends(get_current_admin)` une fois les comptes `ADMIN` créés dans MongoDB Atlas.
 
 ---
 
@@ -88,17 +88,20 @@
 - [frontend/src/components/ui/DataOriginBadge.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/components/ui/DataOriginBadge.tsx) *(8 statuts standardisés : REAL, LIVE, PREDICTED, SIMULATED, HISTORICAL, GTFS, ESTIMATED, UNAVAILABLE)*
 - [backend/app/services/assistant_service.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/services/assistant_service.py) *(nouveau — service Assistant IA ancré sur Waze/ML/SHAP/GTFS/incidents)*
 - [backend/app/services/citizen_reports_service.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/services/citizen_reports_service.py), [backend/app/models/schemas.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/models/schemas.py), [backend/app/api/v1/routers/traffic.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/traffic.py), [backend/app/api/v1/routers/smart_city.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/smart_city.py), [backend/app/api/v1/routers/routes.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/routes.py), [frontend/src/types.ts](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/types.ts), [frontend/src/services/api.ts](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/services/api.ts)
-- [frontend/src/App.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/App.tsx)
+- [DEPLOYMENT_GUIDE_PRODUCTION.md](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/DEPLOYMENT_GUIDE_PRODUCTION.md) *(nouveau — guide déploiement Vercel, Render, MongoDB Atlas, Kafka & Big Data)*
+- [.env.production.example](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/.env.production.example), [frontend/.env.example](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/.env.example), [.dockerignore](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/.dockerignore) *(nouveaux)*
+- [vercel.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/vercel.json), [render.yaml](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/render.yaml), [Dockerfile.backend](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/Dockerfile.backend), [docker-compose.yml](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/docker-compose.yml), [.gitignore](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/.gitignore)
+- [backend/requirements.txt](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/requirements.txt), [backend/app/database/mongodb.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/database/mongodb.py) *(support `mongodb+srv://` + `dnspython` + `certifi`)*
+- [frontend/package.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/package.json), [frontend/package-lock.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/package-lock.json) *(montée `maplibre-gl@^5.24.1`)*
+- [frontend/src/App.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/App.tsx) *(WebSocket `VITE_WS_URL`/`wss://` + `REPORT_WORKFLOW_UPDATED`)*
 
 ---
 
 ## 5. Checklist de préparation à l’hébergement
 
-- [x] Frontend compile sans erreur TypeScript/Vite (`npm run build`).
-- [x] Backend démarre et répond sur `/api/health` + 9 routeurs REST/WebSocket.
-- [x] `27/27` tests Pytest, E2E HTTP, scénarios globaux et `7/7` tests Big Data validés.
-- [x] Tuiles satellites & labels hybrides fonctionnent sans message `API KEY REQUIRED`.
-- [x] Aucun secret exposé dans les fichiers suivis ou les rapports (`JWT_SECRET_KEY` contrôlé en production).
-- [x] Faille élévation de rôle et bypass login production corrigés (`auth.py`, `deps.py`).
-- [x] Branche de finalisation (`finalization/pre-production-ready`) et point de restauration (`pre-finalization-backup-8c954cc`) créés.
-- [ ] **Action requise avant Go-Live public** : Valider visuellement sur Chrome/Mobile réel (`360–1920 px`), décider la montée `maplibre-gl@^6.20.0` (`npm audit`), définir des secrets forts (`JWT_SECRET_KEY`, `MONGO_URI`, `CORS_ORIGINS` exact) et valider le déploiement manuel.
+- [x] Frontend compile sans erreur TypeScript/Vite (`npm run build`, `3 187` modules, `8.32s`).
+- [x] `npm audit --omit=dev` : **`0` vulnérabilité** (`maplibre-gl@^5.24.1`).
+- [x] Backend démarre et répond sur `/api/health` + 9 routeurs REST/WebSocket + en-têtes sécurité HTTP.
+- [x] `27/27` tests Pytest, E2E HTTP, scénarios globaux, `7/7` tests Big Data, MongoDB & WebSocket validés.
+- [x] Configs Vercel, Render, Docker, MongoDB Atlas (`mongodb+srv://`) et documentation Big Data/Kafka préparées sur `deploy/production-readiness`.
+- [ ] **Action requise avant Go-Live public** : Valider visuellement sur Chrome/Mobile réel (`360–1920 px`), créer/connecter les comptes Vercel, Render, MongoDB Atlas et VPS Big Data, injecter les secrets production (`JWT_SECRET_KEY`, `MONGO_URI`, `CORS_ORIGINS`), puis valider explicitement le déploiement.

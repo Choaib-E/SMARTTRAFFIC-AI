@@ -33,6 +33,8 @@ class Settings:
     TOMTOM_API_KEY: str = os.getenv("TOMTOM_API_KEY", "")
 
     # CORS (configurable via CORS_ORIGINS env JSON ou liste séparée par virgules)
+    CORS_ORIGIN_REGEX: str = os.getenv("CORS_ORIGIN_REGEX", "")
+
     @property
     def CORS_ORIGINS(self) -> List[str]:
         raw = os.getenv("CORS_ORIGINS", "")

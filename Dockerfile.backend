@@ -23,11 +23,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /root/.local /root/.local
 ENV PATH=/root/.local/bin:$PATH
 
-# Copie du code backend, modèle ML et données traitées requises pour l'inférence
+# Copie du code backend, modules annexes, modèle ML, GTFS et données traitées requises
 COPY backend/ ./backend/
+COPY bigdata/ ./bigdata/
+COPY data_engineering/ ./data_engineering/
 COPY machine_learning/ ./machine_learning/
+COPY gtfs-tramway/ ./gtfs-tramway/
 COPY dataset/processed/ ./dataset/processed/
 COPY dataset/analytics/ ./dataset/analytics/
+COPY dataset/datasets_catalog.json ./dataset/datasets_catalog.json
 
 ENV PORT=8000
 ENV PYTHONUNBUFFERED=1

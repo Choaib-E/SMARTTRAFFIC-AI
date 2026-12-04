@@ -41,7 +41,18 @@ import {
   RoadGraphResponse
 } from '../types';
 
-const API_BASE = '/api';
+const RAW_API_BASE = ((import.meta as any).env?.VITE_API_BASE_URL as string | undefined)?.trim();
+export const API_BASE = RAW_API_BASE ? RAW_API_BASE.replace(/\/+$/, '') : '/api';
+
+export function getTrafficWsUrl(): string {
+  const explicitWs = ((import.meta as any).env?.VITE_WS_URL as string | undefined)?.trim();
+  if (explicitWs) return explicitWs;
+  if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
+    return `${API_BASE.replace(/^http/, 'ws')}/traffic/ws`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/api/traffic/ws`;
+}
 
 const TOKEN_KEY = 'smarttraffic_auth_token';
 
