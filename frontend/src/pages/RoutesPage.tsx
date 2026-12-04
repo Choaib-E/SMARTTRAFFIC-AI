@@ -1345,7 +1345,7 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
                   <div key={i} className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 space-y-1">
                     <div className="flex items-center justify-between font-bold">
                       <span className="text-sky-600 dark:text-cyan-400">
-                        {i + 1}. {leg.mode === 'DRIVING' ? 'Voiture' : leg.mode === 'TRANSIT' ? `Tramway ${leg.transit_line || ''}` : 'Marche'}
+                        {i + 1}. {leg.mode === 'DRIVING' ? 'Voiture' : leg.mode === 'TRANSIT' ? `Transport Collectif ${leg.transit_line || ''}` : 'Marche'}
                       </span>
                       <span className="font-mono">{leg.duration_min} min · {leg.distance_km} km</span>
                     </div>
@@ -1353,6 +1353,58 @@ export const RoutesPage: React.FC<RoutesPageProps> = ({
                   </div>
                 ))}
               </div>
+
+              {/* Détails Walking / Attente / Correspondances / PMR + Comparateur multi-modes */}
+              {(multimodalResult.walking_time_min != null || multimodalResult.stations_used?.length) && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-slate-50/90 dark:bg-slate-900/60 p-2 rounded-xl text-[10px]">
+                  <div>
+                    <div className="text-slate-400">Marche</div>
+                    <div className="font-bold">{multimodalResult.walking_time_min ?? '--'} min</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Attente GTFS</div>
+                    <div className="font-bold">~{multimodalResult.waiting_time_min ?? '--'} min</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Correspondances</div>
+                    <div className="font-bold">{multimodalResult.transfers_count ?? 1}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Accessibilité PMR</div>
+                    <div className={`font-bold ${multimodalResult.pmr_accessible ? 'text-emerald-500' : 'text-amber-500'}`}>
+                      {multimodalResult.pmr_accessible ? 'Vérifiée OSM' : 'Partielle / N/C'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {multimodalResult.mode_comparison && multimodalResult.mode_comparison.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-slate-200/70 dark:border-slate-800">
+                  <table className="w-full text-[10px] text-left">
+                    <thead className="bg-slate-100 dark:bg-slate-900/90 text-slate-500">
+                      <tr>
+                        <th className="px-2 py-1.5">Mode</th>
+                        <th className="px-2 py-1.5">Durée</th>
+                        <th className="px-2 py-1.5">Coût</th>
+                        <th className="px-2 py-1.5">CO₂</th>
+                        <th className="px-2 py-1.5">Corresp.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {multimodalResult.mode_comparison.map((mc) => (
+                        <tr key={mc.option} className="border-t border-slate-200/60 dark:border-slate-800/70">
+                          <td className="px-2 py-1.5 font-bold">{mc.option}</td>
+                          <td className="px-2 py-1.5 font-mono">{mc.duration_min}m</td>
+                          <td className="px-2 py-1.5 font-mono">{mc.cost_mad} MAD</td>
+                          <td className="px-2 py-1.5 font-mono">{mc.co2_kg} kg</td>
+                          <td className="px-2 py-1.5 font-mono">{mc.transfers}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
               <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
                 Note : Horaires et cadences basés sur les données GTFS statiques Casa Transports (sans suivi GPS temps réel des rames).
               </p>

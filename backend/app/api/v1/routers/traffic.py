@@ -8,6 +8,7 @@ from backend.app.models.schemas import (
     CitizenReportCreate, 
     CitizenReportItem, 
     ReportVoteRequest,
+    ReportWorkflowUpdateRequest,
     TrafficAnomalyItem,
     WhatIfSimulationRequest,
     WhatIfSimulationResponse,
@@ -94,6 +95,22 @@ async def vote_citizen_report(
         return await service.vote_report(report_id, vote)
     except KeyError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Signalement introuvable.")
+
+@router.patch("/reports/{report_id}/workflow", response_model=CitizenReportItem)
+async def update_citizen_report_workflow(
+    report_id: str,
+    payload: ReportWorkflowUpdateRequest,
+    service: CitizenReportsService = Depends(get_citizen_reports_service)
+):
+    """
+    Supervision opérateur : vérification, affectation d'une équipe et suivi du temps de résolution.
+    """
+    try:
+        return await service.update_workflow(report_id, payload)
+    except KeyError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Signalement introuvable.")
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
 
 @router.websocket("/ws")
 async def traffic_websocket_endpoint(

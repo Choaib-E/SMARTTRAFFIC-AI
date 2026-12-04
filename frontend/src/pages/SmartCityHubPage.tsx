@@ -829,6 +829,8 @@ export const SmartCityHubPage: React.FC<SmartCityHubPageProps> = ({
                         <MapLayerManager
                           layers={infraLayers}
                           onChange={setInfraLayers}
+                          transit={transit}
+                          onFocusLocation={(lat, lon) => leafletMapRef.current?.flyTo([lat, lon], 14.5, { duration: 0.9 })}
                           realGpsAvailable={Boolean(transit?.real_gps_available)}
                           className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent text-slate-200 max-h-none"
                         />

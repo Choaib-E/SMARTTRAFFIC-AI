@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Layers,
   TrainFront,
@@ -7,8 +7,11 @@ import {
   EyeOff,
   RotateCcw,
   Radio,
+  Search,
+  MapPin,
   X
 } from 'lucide-react';
+import type { TransitNetwork } from '../types';
 import {
   ALL_OFF_INFRA_LAYERS,
   ALL_ON_INFRA_LAYERS,
@@ -23,6 +26,8 @@ interface MapLayerManagerProps {
   layers: MapInfraLayersState;
   onChange: (next: MapInfraLayersState) => void;
   onClose?: () => void;
+  transit?: TransitNetwork | null;
+  onFocusLocation?: (lat: number, lon: number, label: string) => void;
   realGpsAvailable?: boolean;
   className?: string;
 }
@@ -33,9 +38,25 @@ export const MapLayerManager: React.FC<MapLayerManagerProps> = ({
   layers,
   onChange,
   onClose,
+  transit,
+  onFocusLocation,
   realGpsAvailable = false,
   className = ''
 }) => {
+  const [query, setQuery] = useState('');
+
+  const searchMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 1) return { lines: [] as TransitLineKey[], stations: [] as NonNullable<TransitNetwork['stations']> };
+    const matchedLines = LINE_KEYS.filter((k) => {
+      const m = TRANSIT_LINE_META[k];
+      return k.toLowerCase().includes(q) || m.label.toLowerCase().includes(q) || m.routeName.toLowerCase().includes(q);
+    });
+    const matchedStations = (transit?.stations || [])
+      .filter((s) => s.stop_name.toLowerCase().includes(q))
+      .slice(0, 6);
+    return { lines: matchedLines, stations: matchedStations };
+  }, [query, transit]);
   const toggleLine = (key: TransitLineKey) => {
     onChange({
       ...layers,
@@ -69,6 +90,73 @@ export const MapLayerManager: React.FC<MapLayerManagerProps> = ({
           >
             <X className="h-3.5 w-3.5" />
           </button>
+        )}
+      </div>
+
+      {/* Recherche rapide d'une ligne ou d'une station */}
+      <div className="space-y-1.5">
+        <div className="flex items-center rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/90 dark:bg-slate-900/70 px-2.5 py-1.5">
+          <Search className="h-3.5 w-3.5 text-slate-400 mr-1.5 shrink-0" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Chercher ligne (T1-BW2) ou station..."
+            className="w-full bg-transparent text-[11px] outline-none placeholder:text-slate-400"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} className="text-slate-400 hover:text-slate-600">
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
+        {(searchMatches.lines.length > 0 || searchMatches.stations.length > 0) && (
+          <div className="rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 p-1.5 space-y-1 max-h-36 overflow-y-auto shadow-md">
+            {searchMatches.lines.map((lk) => {
+              const meta = TRANSIT_LINE_META[lk];
+              const lineObj = transit?.lines?.find((l) => l.route_id === lk);
+              const midPt = lineObj?.polyline?.[Math.floor((lineObj.polyline?.length || 0) / 2)];
+              return (
+                <button
+                  key={`m-line-${lk}`}
+                  type="button"
+                  onClick={() => {
+                    onChange({ ...layers, lines: { ...layers.lines, [lk]: true } });
+                    if (midPt && onFocusLocation) onFocusLocation(midPt[0], midPt[1], meta.label);
+                    setQuery('');
+                  }}
+                  className="w-full flex items-center justify-between px-2 py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-white/10 text-left text-[11px]"
+                >
+                  <span className="flex items-center gap-1.5 font-bold">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                    <span>{meta.label}</span>
+                  </span>
+                  <span className="text-[9px] text-slate-400 truncate max-w-[100px]">{meta.routeName}</span>
+                </button>
+              );
+            })}
+            {searchMatches.stations.map((st) => (
+              <button
+                key={`m-st-${st.stop_id}`}
+                type="button"
+                onClick={() => {
+                  onChange({ ...layers, stations: true });
+                  if (onFocusLocation) onFocusLocation(st.stop_lat, st.stop_lon, st.stop_name);
+                  setQuery('');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-white/10 text-left text-[11px]"
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <MapPin className="h-3 w-3 text-sky-500 shrink-0" />
+                  <span className="truncate font-semibold">{st.stop_name}</span>
+                </span>
+                <span className="text-[9px] font-mono text-sky-600 dark:text-cyan-400 shrink-0 ml-1">
+                  {st.lines?.join(',') || 'GTFS'}
+                </span>
+              </button>
+            ))}
+          </div>
         )}
       </div>
 

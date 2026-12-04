@@ -14,7 +14,8 @@ import {
   Search,
   Bell,
   Menu,
-  MapPin
+  MapPin,
+  Bot
 } from 'lucide-react';
 import { WeatherCurrent, UserProfile } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -29,6 +30,7 @@ interface HeaderProps {
   onOpenAuth?: () => void;
   onOpenCommandPalette?: () => void;
   onOpenNotifications?: () => void;
+  onOpenAssistant?: () => void;
   unreadNotificationsCount?: number;
   onOpenMobileMenu?: () => void;
   backgroundCaption?: string;
@@ -42,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuth,
   onOpenCommandPalette,
   onOpenNotifications,
+  onOpenAssistant,
   unreadNotificationsCount = 2,
   onOpenMobileMenu,
   backgroundCaption
@@ -199,6 +202,19 @@ export const Header: React.FC<HeaderProps> = ({
             {location ? (location.nearestCommune || 'Localisé') : 'GPS'}
           </span>
         </button>
+
+        {/* Mobility AI Assistant Button */}
+        {onOpenAssistant && (
+          <button
+            type="button"
+            onClick={onOpenAssistant}
+            className="flex h-9 items-center space-x-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 px-2 sm:px-2.5 text-xs font-bold text-indigo-700 dark:text-cyan-300 transition-all shrink-0"
+            title="Assistant IA de Mobilité"
+          >
+            <Bot className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">Assistant IA</span>
+          </button>
+        )}
 
         {/* Notification Bell */}
         {onOpenNotifications && (

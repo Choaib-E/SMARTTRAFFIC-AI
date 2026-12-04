@@ -6,13 +6,21 @@ import {
   Cpu,
   RefreshCw,
   Radio,
-  AlertTriangle
+  AlertTriangle,
+  CheckCircle2,
+  Wrench,
+  UserCheck
 } from 'lucide-react';
 import { api } from '../services/api';
+import { CitizenReportItem } from '../types';
 import { DataOriginBadge, HudPanel } from '../components/ui';
+
+const INTERVENTION_TEAMS = ['Patrouille Centre', 'Brigade Tramway', 'Voirie Casablanca', 'Police Trafic A1'];
 
 export const AdminPage: React.FC = () => {
   const [statusData, setStatusData] = useState<any>(null);
+  const [reports, setReports] = useState<CitizenReportItem[]>([]);
+  const [selectedTeamByReport, setSelectedTeamByReport] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,12 +28,29 @@ export const AdminPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getSystemStatus();
+      const [data, reps] = await Promise.all([api.getSystemStatus(), api.getAllCitizenReports()]);
       setStatusData(data);
+      setReports(reps);
     } catch (e: any) {
       setError(e.message || 'Impossible de joindre /api/admin/system-status');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleWorkflowAction = async (
+    reportId: string,
+    nextStatus: 'VERIFIED' | 'IN_PROGRESS' | 'RESOLVED',
+    team?: string
+  ) => {
+    try {
+      const updated = await api.updateReportWorkflow(reportId, {
+        status: nextStatus,
+        assigned_to: team || selectedTeamByReport[reportId] || 'Patrouille Centre'
+      });
+      setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    } catch (e) {
+      console.error('Erreur workflow incident :', e);
     }
   };
 
@@ -214,6 +239,123 @@ export const AdminPage: React.FC = () => {
           </div>
         </HudPanel>
       )}
+
+      {/* Tableau de Bord Supervision & Traitement des Incidents */}
+      <HudPanel
+        title="Supervision & Traitement des Incidents (Anti-Doublon & Workflow)"
+        subtitle="Vérification, affectation d'équipe terrain et suivi du temps de résolution"
+        accent="amber"
+        rightSlot={<DataOriginBadge origin="REAL" label="Crowdsourcing & Opérateur" compact />}
+      >
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4 text-center text-xs">
+          {[
+            { label: 'Total suivis', val: reports.length, cls: 'text-slate-900 dark:text-white' },
+            { label: 'Actifs (à vérifier)', val: reports.filter((r) => r.status === 'ACTIVE').length, cls: 'text-rose-500' },
+            { label: 'Vérifiés', val: reports.filter((r) => r.status === 'VERIFIED').length, cls: 'text-sky-500' },
+            { label: 'En intervention', val: reports.filter((r) => r.status === 'IN_PROGRESS').length, cls: 'text-amber-500' },
+            { label: 'Résolus', val: reports.filter((r) => r.status === 'RESOLVED').length, cls: 'text-emerald-500' }
+          ].map((k) => (
+            <div key={k.label} className="rounded-xl bg-slate-100/90 dark:bg-white/5 p-2.5">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">{k.label}</div>
+              <div className={`text-base font-black font-mono ${k.cls}`}>{k.val}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1 text-xs">
+          {reports.length === 0 ? (
+            <div className="py-6 text-center text-slate-400">Aucun signalement enregistré pour le moment.</div>
+          ) : (
+            reports.map((rep) => {
+              const teamVal = selectedTeamByReport[rep.id] ?? rep.assigned_to ?? 'Patrouille Centre';
+              return (
+                <div
+                  key={rep.id}
+                  className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-white/5 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                          rep.severity === 'CRITICAL'
+                            ? 'bg-rose-600 text-white'
+                            : rep.severity === 'HIGH'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        }`}
+                      >
+                        {rep.severity} · {rep.report_type}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full border border-slate-300 dark:border-white/15 font-mono text-[10px] font-bold">
+                        {rep.status}
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-mono">
+                        {rep.confirmations_count} confirm. · {new Date(rep.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      {rep.resolution_time_min != null && (
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                          Résolu en {rep.resolution_time_min} min
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-bold text-slate-900 dark:text-white truncate">{rep.road_name || 'Casablanca'}</div>
+                    {rep.description && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{rep.description}</div>}
+                    {rep.assigned_to && (
+                      <div className="text-[10px] text-sky-600 dark:text-cyan-400 font-semibold flex items-center gap-1">
+                        <UserCheck className="h-3 w-3" />
+                        <span>Responsable : {rep.assigned_to}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <select
+                      value={teamVal}
+                      onChange={(e) => setSelectedTeamByReport((p) => ({ ...p, [rep.id]: e.target.value }))}
+                      disabled={rep.status === 'RESOLVED'}
+                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-[11px]"
+                    >
+                      {INTERVENTION_TEAMS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+
+                    {rep.status !== 'RESOLVED' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleWorkflowAction(rep.id, 'VERIFIED', teamVal)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1.5 text-[11px] font-bold"
+                        >
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>Vérifier</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWorkflowAction(rep.id, 'IN_PROGRESS', teamVal)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1.5 text-[11px] font-bold"
+                        >
+                          <Wrench className="h-3 w-3" />
+                          <span>Intervention</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWorkflowAction(rep.id, 'RESOLVED', teamVal)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 text-[11px] font-bold"
+                        >
+                          <span>Résoudre</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </HudPanel>
     </div>
   );
 };

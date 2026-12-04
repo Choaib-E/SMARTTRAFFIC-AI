@@ -10,6 +10,7 @@ import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { NotificationCenter, NotificationItem } from './components/NotificationCenter';
 import { CitizenReportModal } from './components/CitizenReportModal';
+import { MobilityAssistantDrawer } from './components/MobilityAssistantDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DashboardPage } from './pages/DashboardPage';
 import { TrafficMap } from './components/TrafficMap';
@@ -80,6 +81,7 @@ const MainLayout: React.FC = () => {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   // Crowdsourcing & Signalement sur carte
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -321,6 +323,7 @@ const MainLayout: React.FC = () => {
           onOpenAuth={() => setAuthModalOpen(true)}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
+          onOpenAssistant={() => setAssistantOpen(true)}
           unreadNotificationsCount={unreadCount}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           backgroundCaption={getPageBackground(activeTab).caption}
@@ -486,6 +489,11 @@ const MainLayout: React.FC = () => {
           onClose={() => setAuthModalOpen(false)}
           user={user}
           onAuthChange={setUser}
+        />
+
+        <MobilityAssistantDrawer
+          isOpen={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
         />
       </div>
     </div>

@@ -505,7 +505,14 @@ export interface CitizenReportItem {
   confirmations_count: number;
   resolutions_count: number;
   created_at: string;
-  status: 'ACTIVE' | 'RESOLVED' | 'EXPIRED';
+  status: 'ACTIVE' | 'VERIFIED' | 'IN_PROGRESS' | 'RESOLVED' | 'EXPIRED';
+  assigned_to?: string | null;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  resolved_at?: string | null;
+  resolution_time_min?: number | null;
+  resolution_notes?: string | null;
+  deduplicated?: boolean;
 }
 
 export interface CitizenReportCreate {
@@ -583,6 +590,21 @@ export interface MultimodalRouteResponse {
   }[];
   savings_vs_solo_car_min: number;
   summary: string;
+  walking_time_min?: number;
+  waiting_time_min?: number;
+  transfers_count?: number;
+  stations_used?: string[];
+  pmr_accessible?: boolean;
+  recommended_criterion?: string;
+  mode_comparison?: {
+    option: string;
+    duration_min: number;
+    cost_mad: number;
+    co2_kg: number;
+    transfers: number;
+    pmr: boolean;
+    badge: string;
+  }[];
 }
 
 export interface ExecutiveReportData {

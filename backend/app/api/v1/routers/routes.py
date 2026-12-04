@@ -1,4 +1,6 @@
+import json
 import uuid
+from pathlib import Path
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
 from backend.app.models.schemas import (
@@ -12,6 +14,7 @@ from backend.app.models.schemas import (
     MultimodalLeg
 )
 from backend.app.services.routing_service import get_routing_service, RoutingService
+from backend.app.services.analytics_service import get_analytics_service
 from backend.app.services.coverage_service import haversine_distance_km
 from backend.app.api.deps import get_current_user
 from backend.app.database.mongodb import get_database
@@ -112,17 +115,59 @@ async def calculate_multimodal_route(
 ):
     """
     Routage multimodal combiné pour Casablanca :
-    1. Trajet en voiture jusqu'au parking relais / station Tramway optimale
-    2. Ligne Tramway Casa Transports (T1 ou T2)
-    3. Marche à pied finale jusqu'à la destination exacte
+    1. Trajet en voiture jusqu'au parking relais / station Tramway ou Busway
+    2. Ligne Casatramway (T1-T4) ou Casabusway (BW1-BW2)
+    3. Marche à pied finale jusqu'à la destination exacte + comparatif multi-critères & PMR
     """
-    # Trouver le hub le plus proche de l'origine
+    analytics = get_analytics_service()
+    transit_net = await analytics.get_transit_network()
+    gtfs_stations = transit_net.get("stations", [])
+
+    # Identifier la station GTFS la plus proche de l'origine et de la destination
+    pref = (req.preferred_transit or "all").lower()
+    filtered_stations = []
+    for st in gtfs_stations:
+        st_lines = st.get("lines") or []
+        if pref == "tramway" and st_lines and not any(l.startswith("T") for l in st_lines):
+            continue
+        if pref == "busway" and st_lines and not any(l.startswith("BW") for l in st_lines):
+            continue
+        filtered_stations.append(st)
+    station_pool = filtered_stations or gtfs_stations
+
+    # Trouver le hub / station P+R le plus proche de l'origine
     best_hub = min(
-        P_PLUS_R_HUBS, 
+        P_PLUS_R_HUBS,
         key=lambda h: haversine_distance_km(req.origin.lat, req.origin.lon, h["lat"], h["lon"])
     )
-    
-    # 1. Étape Voiture jusqu'au hub
+    if station_pool:
+        nearest_orig_st = min(
+            station_pool,
+            key=lambda s: haversine_distance_km(req.origin.lat, req.origin.lon, s["stop_lat"], s["stop_lon"])
+        )
+        nearest_dest_st = min(
+            station_pool,
+            key=lambda s: haversine_distance_km(req.destination.lat, req.destination.lon, s["stop_lat"], s["stop_lon"])
+        )
+    else:
+        nearest_orig_st = None
+        nearest_dest_st = None
+
+    chosen_line = (
+        (nearest_orig_st.get("lines") or [best_hub["line"]])[0]
+        if nearest_orig_st
+        else best_hub["line"]
+    )
+    orig_stop_name = nearest_orig_st["stop_name"] if nearest_orig_st else best_hub["name"]
+    dest_hub = min(
+        P_PLUS_R_HUBS,
+        key=lambda h: haversine_distance_km(req.destination.lat, req.destination.lon, h["lat"], h["lon"])
+    )
+    dest_stop_name = nearest_dest_st["stop_name"] if nearest_dest_st else dest_hub["name"]
+    dest_lat = nearest_dest_st["stop_lat"] if nearest_dest_st else dest_hub["lat"]
+    dest_lon = nearest_dest_st["stop_lon"] if nearest_dest_st else dest_hub["lon"]
+
+    # 1. Étape Voiture jusqu'au hub P+R
     car_res = await service.calculate_global_route(
         orig_lat=req.origin.lat,
         orig_lon=req.origin.lon,
@@ -135,35 +180,95 @@ async def calculate_multimodal_route(
     car_time = car_leg_data["duration_min"] if car_leg_data else 10.0
     car_poly = car_leg_data["polyline"] if car_leg_data else [[req.origin.lat, req.origin.lon], [best_hub["lat"], best_hub["lon"]]]
 
-    # 2. Étape Tramway
-    # Hub d'arrivée le plus proche de la destination
-    dest_hub = min(
-        P_PLUS_R_HUBS,
-        key=lambda h: haversine_distance_km(req.destination.lat, req.destination.lon, h["lat"], h["lon"])
-    )
-    tram_dist = round(haversine_distance_km(best_hub["lat"], best_hub["lon"], dest_hub["lat"], dest_hub["lon"]), 1)
-    # Vitesse commerciale tramway Casablanca ~19 km/h + 4 min d'attente moyenne
-    tram_time = round((tram_dist / 19.0) * 60.0 + 4.0, 1) if tram_dist > 0.5 else 6.0
+    # 2. Étape Transport Collectif (Tramway / Busway) avec attente théorique GTFS
+    line_obj = next((l for l in transit_net.get("lines", []) if l.get("route_id") == chosen_line), None)
+    headway_min = (line_obj or {}).get("headway_info", {}).get("min_headway_min", 6.0) if line_obj else 6.0
+    waiting_time_min = round(headway_min / 2.0, 1)
+
+    tram_dist = round(haversine_distance_km(best_hub["lat"], best_hub["lon"], dest_lat, dest_lon), 1)
+    tram_time = round((tram_dist / 19.0) * 60.0 + waiting_time_min, 1) if tram_dist > 0.3 else round(4.0 + waiting_time_min, 1)
     tram_poly = [
         [best_hub["lat"], best_hub["lon"]],
-        [(best_hub["lat"] + dest_hub["lat"]) / 2, (best_hub["lon"] + dest_hub["lon"]) / 2],
-        [dest_hub["lat"], dest_hub["lon"]]
+        [(best_hub["lat"] + dest_lat) / 2, (best_hub["lon"] + dest_lon) / 2],
+        [dest_lat, dest_lon]
     ]
 
     # 3. Étape Marche finale
-    walk_dist = round(haversine_distance_km(dest_hub["lat"], dest_hub["lon"], req.destination.lat, req.destination.lon), 2)
-    walk_time = round((walk_dist / 4.5) * 60.0, 1)  # Vitesse marche ~4.5 km/h
-    walk_poly = [[dest_hub["lat"], dest_hub["lon"]], [req.destination.lat, req.destination.lon]]
+    walk_dist = round(haversine_distance_km(dest_lat, dest_lon, req.destination.lat, req.destination.lon), 2)
+    walk_time = round((walk_dist / 4.5) * 60.0, 1)
+    walk_poly = [[dest_lat, dest_lon], [req.destination.lat, req.destination.lon]]
 
     total_time = round(car_time + tram_time + walk_time, 1)
     total_dist = round(car_dist + tram_dist + walk_dist, 1)
-    
-    # Coût : 8 MAD ticket tramway Casa Transports + essence tronçon voiture
+
+    # Coût : 8 MAD ticket Tramway/Busway Casa Transports + carburant tronçon voiture
     fuel_cost = round((car_dist * 0.07) * 14.5, 1)
     total_cost = round(fuel_cost + 8.0, 1)
-    
-    # Émissions CO2 multimodales (tramway électrique partagé ~12 g/voyageur.km)
     co2_kg = round(((car_dist * 120.0) + (tram_dist * 12.0)) / 1000.0, 2)
+
+    # Vérification accessibilité PMR depuis le fichier OSM local
+    pmr_accessible = False
+    acc_path = Path("dataset/processed/casablanca_accessibility.json")
+    if acc_path.exists():
+        try:
+            with open(acc_path, "r", encoding="utf-8") as af:
+                acc_pts = json.load(af).get("points", [])
+                pmr_accessible = any(
+                    haversine_distance_km(dest_lat, dest_lon, p["lat"], p["lon"]) <= 0.6 and p.get("wheelchair") == "yes"
+                    for p in acc_pts
+                )
+        except Exception:
+            pmr_accessible = False
+
+    # Comparatif multi-critères Voiture / Vélo / Marche / P+R + TC
+    direct_km = max(0.5, round(haversine_distance_km(req.origin.lat, req.origin.lon, req.destination.lat, req.destination.lon), 1))
+    solo_car_min = round((direct_km / 24.0) * 60.0 + 5.0, 1)
+    solo_car_cost = round((direct_km * 0.075) * 14.5, 1)
+    solo_car_co2 = round((direct_km * 124.0) / 1000.0, 2)
+    bike_min = round((direct_km / 15.0) * 60.0, 1)
+    walk_only_min = round((direct_km / 4.5) * 60.0, 1)
+
+    transfers_count = 1 if chosen_line == best_hub["line"] else 2
+    stations_used = list(dict.fromkeys([best_hub["name"], orig_stop_name, dest_stop_name]))
+
+    mode_comparison = [
+        {
+            "option": f"P+R + {chosen_line} + Marche",
+            "duration_min": total_time,
+            "cost_mad": total_cost,
+            "co2_kg": co2_kg,
+            "transfers": transfers_count,
+            "pmr": pmr_accessible,
+            "badge": "ÉQUILIBRÉ"
+        },
+        {
+            "option": "Voiture seule",
+            "duration_min": solo_car_min,
+            "cost_mad": solo_car_cost,
+            "co2_kg": solo_car_co2,
+            "transfers": 0,
+            "pmr": True,
+            "badge": "0 CORRESPONDANCE"
+        },
+        {
+            "option": "Vélo urbain",
+            "duration_min": bike_min,
+            "cost_mad": 0.0,
+            "co2_kg": 0.0,
+            "transfers": 0,
+            "pmr": False,
+            "badge": "0 CO₂ · 0 MAD"
+        },
+        {
+            "option": "Marche à pied",
+            "duration_min": walk_only_min,
+            "cost_mad": 0.0,
+            "co2_kg": 0.0,
+            "transfers": 0,
+            "pmr": True,
+            "badge": "GRATUIT"
+        }
+    ]
 
     legs = [
         MultimodalLeg(
@@ -179,19 +284,19 @@ async def calculate_multimodal_route(
         ),
         MultimodalLeg(
             mode="TRANSIT",
-            transit_line=best_hub["line"],
+            transit_line=chosen_line,
             from_name=best_hub["name"],
-            to_name=dest_hub["name"],
+            to_name=dest_stop_name,
             duration_min=tram_time,
             distance_km=tram_dist,
             cost_mad=8.0,
-            instructions=[f"Prendre le Tramway Ligne {best_hub['line']} direction centre, descendre à {dest_hub['name']}."],
+            instructions=[f"Emprunter {chosen_line} (attente théorique ~{waiting_time_min} min), descendre à {dest_stop_name}."],
             polyline=tram_poly
         ),
         MultimodalLeg(
             mode="WALKING",
             transit_line=None,
-            from_name=dest_hub["name"],
+            from_name=dest_stop_name,
             to_name=req.destination.address or "Destination finale",
             duration_min=walk_time,
             distance_km=walk_dist,
@@ -208,8 +313,15 @@ async def calculate_multimodal_route(
         total_cost_mad=total_cost,
         co2_emissions_kg=co2_kg,
         legs=legs,
-        savings_vs_solo_car_min=round(max(0.0, 12.0 - (total_time * 0.1)), 1),
-        summary=f"Voiture ({car_dist} km) + Tramway {best_hub['line']} ({tram_dist} km) + Marche ({int(walk_dist*1000)}m)"
+        savings_vs_solo_car_min=round(max(0.0, solo_car_min - total_time), 1),
+        summary=f"Voiture ({car_dist} km) + {chosen_line} ({tram_dist} km) + Marche ({int(walk_dist*1000)}m)",
+        walking_time_min=walk_time,
+        waiting_time_min=waiting_time_min,
+        transfers_count=transfers_count,
+        stations_used=stations_used,
+        pmr_accessible=pmr_accessible,
+        recommended_criterion=req.criterion or "fastest",
+        mode_comparison=mode_comparison
     )
 
 def Math_round_meters(km: float) -> int:

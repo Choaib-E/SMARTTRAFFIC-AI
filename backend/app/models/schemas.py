@@ -179,6 +179,12 @@ class CitizenReportCreate(BaseModel):
 class ReportVoteRequest(BaseModel):
     vote_type: str = Field(..., description="CONFIRM ou RESOLVE")
 
+class ReportWorkflowUpdateRequest(BaseModel):
+    status: str = Field(..., description="ACTIVE, VERIFIED, IN_PROGRESS, RESOLVED")
+    assigned_to: Optional[str] = None
+    verified_by: Optional[str] = None
+    resolution_notes: Optional[str] = None
+
 class CitizenReportItem(BaseModel):
     id: str
     report_type: str
@@ -190,7 +196,14 @@ class CitizenReportItem(BaseModel):
     confirmations_count: int = 1
     resolutions_count: int = 0
     created_at: str
-    status: str = "ACTIVE"  # ACTIVE, RESOLVED, EXPIRED
+    status: str = "ACTIVE"  # ACTIVE, VERIFIED, IN_PROGRESS, RESOLVED, EXPIRED
+    assigned_to: Optional[str] = None
+    verified_by: Optional[str] = None
+    verified_at: Optional[str] = None
+    resolved_at: Optional[str] = None
+    resolution_time_min: Optional[float] = None
+    resolution_notes: Optional[str] = None
+    deduplicated: bool = False
 
 # ----------------- Éco-Routing & Empreinte Carbone -----------------
 class EcoCalculationRequest(BaseModel):
@@ -249,11 +262,12 @@ class WhatIfSimulationResponse(BaseModel):
 class MultimodalRequest(BaseModel):
     origin: GeoPoint
     destination: GeoPoint
-    preferred_transit: Optional[str] = "tramway"  # tramway, busway, all
+    preferred_transit: Optional[str] = "all"  # tramway, busway, all
+    criterion: Optional[str] = "fastest"  # fastest, cheapest, lowest_co2, fewest_transfers
 
 class MultimodalLeg(BaseModel):
     mode: str  # DRIVING, TRANSIT, WALKING
-    transit_line: Optional[str] = None  # T1, T2, T3, T4, Bw1, Bw2
+    transit_line: Optional[str] = None  # T1, T2, T3, T4, BW1, BW2
     from_name: str
     to_name: str
     duration_min: float
@@ -271,4 +285,11 @@ class MultimodalRouteResponse(BaseModel):
     legs: List[MultimodalLeg]
     savings_vs_solo_car_min: float
     summary: str
+    walking_time_min: Optional[float] = None
+    waiting_time_min: Optional[float] = None
+    transfers_count: Optional[int] = 1
+    stations_used: Optional[List[str]] = None
+    pmr_accessible: Optional[bool] = None
+    recommended_criterion: Optional[str] = "fastest"
+    mode_comparison: Optional[List[Dict[str, Any]]] = None
 

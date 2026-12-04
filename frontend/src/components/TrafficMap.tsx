@@ -1330,6 +1330,8 @@ export const TrafficMap: React.FC<TrafficMapProps> = ({
               <MapLayerManager
                 layers={infraLayers}
                 onChange={setInfraLayers}
+                transit={transit}
+                onFocusLocation={(lat, lon) => mapInstanceRef.current?.flyTo([lat, lon], 15, { duration: 0.9 })}
                 realGpsAvailable={Boolean(transit?.real_gps_available)}
                 className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent max-h-64"
               />

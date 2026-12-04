@@ -17,6 +17,8 @@ from backend.app.services.weather_service import get_weather_service
 from backend.app.services.citizen_reports_service import get_citizen_reports_service
 from backend.app.services.routing_service import get_routing_service
 from backend.app.services.analytics_service import get_analytics_service
+from backend.app.services.assistant_service import get_mobility_assistant_service
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/smart-city", tags=["Smart City, Data Engineering & MLOps"])
 
@@ -448,3 +450,15 @@ async def get_casablanca_road_graph(limit: int = Query(350, ge=50, le=1000)):
         "edges": edges_out,
         "roundabouts": roundabouts_out
     }
+
+
+class AssistantQueryBody(BaseModel):
+    question: str
+
+
+@router.post("/assistant-query")
+async def query_mobility_assistant(body: AssistantQueryBody):
+    """Assistant IA de mobilité ancré dans les données réelles, ML/SHAP et GTFS."""
+    if not body.question or not body.question.strip():
+        raise HTTPException(status_code=400, detail="La question ne peut pas être vide.")
+    return await get_mobility_assistant_service().answer_query(body.question)

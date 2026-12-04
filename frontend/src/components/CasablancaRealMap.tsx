@@ -1333,6 +1333,8 @@ export const CasablancaRealMap: React.FC<CasablancaRealMapProps> = ({
             layers={infraLayers}
             onChange={setInfraLayers}
             onClose={() => setShowLayerMgr(false)}
+            transit={transit}
+            onFocusLocation={(lat, lon) => mapRef.current?.flyTo({ center: [lon, lat], zoom: 14.5, duration: 900 })}
             realGpsAvailable={Boolean(transit?.real_gps_available)}
             className="mt-1.5"
           />

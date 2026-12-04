@@ -1,10 +1,24 @@
 import asyncio
 import logging
+import math
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 from fastapi import WebSocket
-from backend.app.models.schemas import CitizenReportCreate, CitizenReportItem, ReportVoteRequest
+from backend.app.models.schemas import (
+    CitizenReportCreate,
+    CitizenReportItem,
+    ReportVoteRequest,
+    ReportWorkflowUpdateRequest
+)
+
+def _dist_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 logger = logging.getLogger("smarttraffic.citizen_reports")
 
@@ -108,20 +122,48 @@ class CitizenReportsService:
                     self._active_connections.remove(ws)
 
     async def list_reports(self, status: Optional[str] = "ACTIVE", limit: int = 50) -> List[CitizenReportItem]:
-        """Retourne la liste des signalements filtrés par statut."""
+        """Retourne la liste des signalements filtrés par statut (ou ALL pour l'historique complet)."""
         results = []
         for r in self._reports.values():
-            if status is None or r.get("status") == status:
+            if status is None or status == "ALL":
+                results.append(CitizenReportItem(**r))
+            elif status == "ACTIVE" and r.get("status") in ("ACTIVE", "VERIFIED", "IN_PROGRESS"):
+                results.append(CitizenReportItem(**r))
+            elif r.get("status") == status:
                 results.append(CitizenReportItem(**r))
         # Trier par date de création décroissante
         results.sort(key=lambda x: x.created_at, reverse=True)
         return results[:limit]
 
     async def create_report(self, req: CitizenReportCreate) -> CitizenReportItem:
-        """Crée un nouveau signalement et le diffuse instantanément en WebSocket."""
+        """
+        Crée un nouveau signalement ou fusionne automatiquement un doublon proche (<150m & <30 min)
+        puis diffuse la mise à jour en WebSocket.
+        """
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
+
+        # Anti-doublon spatio-temporel : même type à moins de 150 m et moins de 30 minutes
+        for existing in self._reports.values():
+            if (
+                existing.get("status") in ("ACTIVE", "VERIFIED", "IN_PROGRESS")
+                and existing.get("report_type") == req.report_type
+            ):
+                d_m = _dist_meters(req.latitude, req.longitude, existing["latitude"], existing["longitude"])
+                try:
+                    created_dt = datetime.fromisoformat(existing["created_at"])
+                    age_min = (now_dt - created_dt).total_seconds() / 60.0
+                except Exception:
+                    age_min = 999.0
+                if d_m <= 150.0 and age_min <= 30.0:
+                    existing["confirmations_count"] = existing.get("confirmations_count", 1) + 1
+                    merged_payload = {**existing, "deduplicated": True}
+                    item = CitizenReportItem(**merged_payload)
+                    await self.broadcast_event("REPORT_VOTE_UPDATED", item.model_dump())
+                    logger.info(f"Doublon fusionné sur signalement existant : {existing['id']} (d={d_m:.0f}m)")
+                    return item
+
         report_id = f"rep-user-{uuid.uuid4().hex[:8]}"
-        now_iso = datetime.now(timezone.utc).isoformat()
-        
         report_data = {
             "id": report_id,
             "report_type": req.report_type,
@@ -133,12 +175,19 @@ class CitizenReportsService:
             "confirmations_count": 1,
             "resolutions_count": 0,
             "created_at": now_iso,
-            "status": "ACTIVE"
+            "status": "ACTIVE",
+            "assigned_to": None,
+            "verified_by": None,
+            "verified_at": None,
+            "resolved_at": None,
+            "resolution_time_min": None,
+            "resolution_notes": None,
+            "deduplicated": False
         }
-        
+
         self._reports[report_id] = report_data
         item = CitizenReportItem(**report_data)
-        
+
         # Diffusion push WebSocket temps réel
         await self.broadcast_event("NEW_CITIZEN_REPORT", item.model_dump())
         logger.info(f"Nouveau signalement citoyen enregistré : {report_id} ({req.report_type})")
@@ -148,19 +197,63 @@ class CitizenReportsService:
         """Enregistre un vote communautaire ('CONFIRM' ou 'RESOLVE')."""
         if report_id not in self._reports:
             raise KeyError(f"Signalement {report_id} introuvable.")
-        
+
         report = self._reports[report_id]
         if vote.vote_type == "CONFIRM":
             report["confirmations_count"] += 1
         elif vote.vote_type == "RESOLVE":
             report["resolutions_count"] += 1
-            # Si plus de 3 résolutions et supérieur aux confirmations, marquer comme résolu
             if report["resolutions_count"] >= 3 and report["resolutions_count"] >= report["confirmations_count"]:
+                now_dt = datetime.now(timezone.utc)
                 report["status"] = "RESOLVED"
-        
+                report["resolved_at"] = now_dt.isoformat()
+                try:
+                    c_dt = datetime.fromisoformat(report["created_at"])
+                    report["resolution_time_min"] = round(max(1.0, (now_dt - c_dt).total_seconds() / 60.0), 1)
+                except Exception:
+                    pass
+
         item = CitizenReportItem(**report)
-        # Diffusion push de la mise à jour
         await self.broadcast_event("REPORT_VOTE_UPDATED", item.model_dump())
+        return item
+
+    async def update_workflow(self, report_id: str, upd: ReportWorkflowUpdateRequest) -> CitizenReportItem:
+        """Met à jour le cycle de traitement superviseur d'un incident (vérification, affectation, résolution)."""
+        if report_id not in self._reports:
+            raise KeyError(f"Signalement {report_id} introuvable.")
+
+        allowed = {"ACTIVE", "VERIFIED", "IN_PROGRESS", "RESOLVED"}
+        next_status = upd.status.upper()
+        if next_status not in allowed:
+            raise ValueError(f"Statut invalide : {next_status}")
+
+        report = self._reports[report_id]
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
+
+        report["status"] = next_status
+        if upd.assigned_to is not None:
+            report["assigned_to"] = upd.assigned_to.strip() or None
+        if upd.resolution_notes is not None:
+            report["resolution_notes"] = upd.resolution_notes.strip() or None
+
+        if next_status in ("VERIFIED", "IN_PROGRESS") and not report.get("verified_at"):
+            report["verified_at"] = now_iso
+            report["verified_by"] = upd.verified_by or "Centre Supervision Casa"
+
+        if next_status == "RESOLVED":
+            report["resolved_at"] = now_iso
+            if not report.get("verified_at"):
+                report["verified_at"] = now_iso
+                report["verified_by"] = upd.verified_by or "Centre Supervision Casa"
+            try:
+                c_dt = datetime.fromisoformat(report["created_at"])
+                report["resolution_time_min"] = round(max(1.0, (now_dt - c_dt).total_seconds() / 60.0), 1)
+            except Exception:
+                report["resolution_time_min"] = 15.0
+
+        item = CitizenReportItem(**report)
+        await self.broadcast_event("REPORT_WORKFLOW_UPDATED", item.model_dump())
         return item
 
 # Singleton

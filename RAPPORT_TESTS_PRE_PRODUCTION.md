@@ -1,6 +1,6 @@
 # RAPPORT DES TESTS PRÉ-PRODUCTION — SMARTTRAFFIC AI
 
-> **Branche auditée** : `finalization/pre-production-ready` (point de restauration : tag `pre-finalization-backup-8c954cc`)  
+> **Branche auditée** : `finalization/pre-production-ready` (points de restauration : tags `pre-finalization-backup-8c954cc`, `pre-final-audit-717eed4`)  
 > **Décision d’hébergement** : **EN ATTENTE DE VALIDATION UTILISATEUR** (aucun déploiement automatique déclenché)
 
 ---
@@ -9,11 +9,12 @@
 
 | Catégorie de test | Commande / Outil utilisé | Statut | Résultat exact observé |
 |---|---|---|---|
-| **Compilation Frontend (TypeScript + Vite)** | `cd frontend ; npm run build` | **PASS** | `tsc && vite build` terminé avec code `0` en `21.02s` (`3 184` modules transformés, `dist/` généré) |
-| **Suite Pytest Backend & Smart City** | `python -m pytest tests/test_backend_api.py tests/test_smart_city_endpoints.py tests/test_smart_city_evolution.py -v` | **PASS** | `27 passed, 1 warning` en `26.02s` (hors sandbox réseau pour OSRM) |
+| **Compilation Frontend (TypeScript + Vite)** | `cd frontend ; npm run build` | **PASS** | `tsc && vite build` terminé avec code `0` en `24.51s` (`3 187` modules transformés, `dist/` généré) |
+| **Suite Pytest Backend & Smart City** | `python -m pytest tests/test_backend_api.py tests/test_smart_city_endpoints.py tests/test_smart_city_evolution.py -v` | **PASS** | `27 passed, 1 warning` en `35.47s` (hors sandbox réseau pour OSRM ; dans le sandbox sans DNS, 2 tests OSRM échouent comme attendu) |
 | **Tests E2E HTTP (Direct `:8000` & Proxy `:3000`)** | `python tests/test_e2e_endpoints.py` | **PASS** | `10/10` vérifications HTTP `200 OK` (Health, Flow, Incidents, Summary, Weather, Prediction, Metrics, Routes, Transit) |
 | **Scénarios Fonctionnels Globaux** | `python tests/test_global_scenarios.py` | **PASS** | Tous les scénarios réussis (Casablanca ML, 5 villes mondiales OSRM, Voiture/Vélo/Marche, Waypoints, Photon/POI, GTFS/OSM, Analytique 22 communes) |
-| **Suite Big Data (Hadoop/YARN/Spark/Hive)** | `python tests/test_bigdata_pipeline.py` | **PASS** | `7/7` tests réussis + sondes `HTTP 200` NameNode `9870`, YARN `8088`, Spark `8080` |
+| **Suite Big Data (Hadoop/YARN/Spark/Hive)** | `python tests/test_bigdata_pipeline.py` | **PASS** | `7/7` tests réussis + télémétrie `/api/admin/bigdata-telemetry` (`HTTP 200`, `hdfs_live`, `yarn_live`, `spark_live`, `hive_live` actifs) |
+| **Nouvelles fonctionnalités V2 (Live `:8000` & WS)** | Sonde Python E2E sur Assistant IA, Workflow Incidents, Multimodal & WebSocket | **PASS** | Assistant IA `5/5` intentions `HTTP 200` ; anti-duplication incidents (`deduplicated=True`, `confirmations_count=2`) + workflow `VERIFIED → IN_PROGRESS → RESOLVED` (`HTTP 200`) ; `/routes/multimodal` enrichi (`4` modes, `walking_time_min`, `waiting_time_min`, `transfers_count`, `pmr_accessible`) ; `WS /api/traffic/ws` (`101 Switching Protocols`) |
 | **Contrôle des Tuiles Cartographiques Réelles** | Script Python HTTP sur coordonnées Casablanca (`z=12/15/19`) | **PASS** | Anciens endpoints CARTO identifiés comme fautifs (`API KEY REQUIRED`) et remplacés ; ESRI World Imagery, ESRI Boundaries & Places, ESRI Transportation, ESRI Dark Gray, OSM Standard, OpenTopoMap et OpenFreeMap vérifiés `HTTP 200` et inspectés visuellement sans filigrane |
 | **Service des 12 Images Casablanca (`/images/*`)** | Requête HTTP `http://127.0.0.1:3000/images/*` + vérification `frontend/dist/images/` | **PASS** | `12/12` en `HTTP 200` (`image1.avif` à `image12.jpg`), présentes dans `dist/images/` |
 | **Audit Sécurité API & Latence (sonde HTTP)** | Sonde Python sur `:8000` (`auth`, erreurs `401/404/422`, temps de réponse) | **PASS** | Latences mesurées de `1.3 ms` (`/favorites` non auth `401`) à `223.2 ms` (`/traffic/flow`) ; forçage `role="USER"` sur `/register` validé ; mauvais mot de passe retourne `HTTP 401` |
@@ -80,6 +81,13 @@
 - [frontend/src/pages/PredictionsPage.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/pages/PredictionsPage.tsx)
 - [frontend/src/pages/TrafficHeatmapPage.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/pages/TrafficHeatmapPage.tsx)
 - [frontend/src/pages/TrafficSimulatorPage.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/pages/TrafficSimulatorPage.tsx)
+- [frontend/src/pages/AdminPage.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/pages/AdminPage.tsx) *(supervision incidents + workflow)*
+- [frontend/src/pages/RoutesPage.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/pages/RoutesPage.tsx) *(comparateur multimodal & détails GTFS/PMR)*
+- [frontend/src/components/MobilityAssistantDrawer.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/components/MobilityAssistantDrawer.tsx) *(nouveau — tiroir Assistant IA de Mobilité)*
+- [frontend/src/components/MapLayerManager.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/components/MapLayerManager.tsx) *(recherche rapide lignes/stations GTFS + fly-to)*
+- [frontend/src/components/ui/DataOriginBadge.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/components/ui/DataOriginBadge.tsx) *(8 statuts standardisés : REAL, LIVE, PREDICTED, SIMULATED, HISTORICAL, GTFS, ESTIMATED, UNAVAILABLE)*
+- [backend/app/services/assistant_service.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/services/assistant_service.py) *(nouveau — service Assistant IA ancré sur Waze/ML/SHAP/GTFS/incidents)*
+- [backend/app/services/citizen_reports_service.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/services/citizen_reports_service.py), [backend/app/models/schemas.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/models/schemas.py), [backend/app/api/v1/routers/traffic.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/traffic.py), [backend/app/api/v1/routers/smart_city.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/smart_city.py), [backend/app/api/v1/routers/routes.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/app/api/v1/routers/routes.py), [frontend/src/types.ts](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/types.ts), [frontend/src/services/api.ts](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/services/api.ts)
 - [frontend/src/App.tsx](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/src/App.tsx)
 
 ---

@@ -323,6 +323,25 @@ export const api = {
     return res.json();
   },
 
+  async getAllCitizenReports(): Promise<CitizenReportItem[]> {
+    const res = await fetch(`${API_BASE}/traffic/reports?status_filter=ALL`);
+    if (!res.ok) return [];
+    return res.json();
+  },
+
+  async updateReportWorkflow(
+    reportId: string,
+    payload: { status: string; assigned_to?: string; verified_by?: string; resolution_notes?: string }
+  ): Promise<CitizenReportItem> {
+    const res = await fetch(`${API_BASE}/traffic/reports/${reportId}/workflow`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Erreur mise à jour workflow incident');
+    return res.json();
+  },
+
   // ----------------- Détection des Anomalies de Trafic -----------------
   async getTrafficAnomalies(): Promise<TrafficAnomalyItem[]> {
     const res = await fetch(`${API_BASE}/traffic/anomalies`);
@@ -503,6 +522,16 @@ export const api = {
   async getRoadGraph(limit = 350): Promise<RoadGraphResponse> {
     const res = await fetch(`${API_BASE}/smart-city/road-graph?limit=${limit}`);
     if (!res.ok) throw new Error('Erreur récupération graphe routier OSM');
+    return res.json();
+  },
+
+  async queryMobilityAssistant(question: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/smart-city/assistant-query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    if (!res.ok) throw new Error('Erreur Assistant IA Mobilité');
     return res.json();
   }
 };
