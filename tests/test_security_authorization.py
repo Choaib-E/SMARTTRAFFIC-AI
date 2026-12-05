@@ -116,3 +116,103 @@ def test_protected_routes_allow_admin_and_preserve_user_flows():
         assert wf_res.json()["verified_by"] == "ops-admin@smarttraffic.ma"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_swagger_http_bearer_openapi_and_real_auth_matrix(monkeypatch):
+    """Vérifie OpenAPI HTTP Bearer (sans OAuth2 form 422), login JSON 200/401, /auth/me et RBAC ADMIN/USER."""
+    from backend.app.core.security import get_password_hash
+    from backend.app.api import deps as deps_mod
+    from backend.app.api.v1.routers import auth as auth_mod
+
+    # 1. Schéma OpenAPI & Swagger UI
+    docs_res = client.get("/docs")
+    assert docs_res.status_code == 200
+
+    openapi_res = client.get("/api/openapi.json")
+    assert openapi_res.status_code == 200
+    spec = openapi_res.json()
+
+    sec_schemes = spec.get("components", {}).get("securitySchemes", {})
+    assert "BearerAuth" in sec_schemes
+    assert sec_schemes["BearerAuth"]["type"] == "http"
+    assert sec_schemes["BearerAuth"]["scheme"] == "bearer"
+    assert sec_schemes["BearerAuth"]["bearerFormat"] == "JWT"
+    assert all(v.get("type") != "oauth2" for v in sec_schemes.values())
+
+    login_schema = spec["paths"]["/api/auth/login"]["post"]
+    assert "application/json" in login_schema["requestBody"]["content"]
+    assert "application/x-www-form-urlencoded" not in login_schema["requestBody"]["content"]
+
+    assert {"BearerAuth": []} in spec["paths"]["/api/auth/me"]["get"].get("security", [])
+    assert {"BearerAuth": []} in spec["paths"]["/api/admin/health"]["get"].get("security", [])
+
+    # 2. Flux complet avec base simulée en mémoire (Argon2id + JWT réels)
+    users_store = {
+        "sec_a76c577e@smarttraffic.ma": {
+            "_id": "admin-id-1",
+            "email": "sec_a76c577e@smarttraffic.ma",
+            "full_name": "Sec Audit",
+            "hashed_password": get_password_hash("AdminSecret#2026!"),
+            "role": "ADMIN",
+            "is_active": True,
+        },
+        "citizen_std@smarttraffic.ma": {
+            "_id": "user-id-2",
+            "email": "citizen_std@smarttraffic.ma",
+            "full_name": "Citoyen Standard",
+            "hashed_password": get_password_hash("CitizenSecret#2026!"),
+            "role": "USER",
+            "is_active": True,
+        },
+    }
+
+    class FakeUsersCol:
+        async def find_one(self, query):
+            return dict(users_store[query["email"]]) if query.get("email") in users_store else None
+
+    fake_db = {"users": FakeUsersCol()}
+
+    async def fake_ensure():
+        return fake_db
+
+    monkeypatch.setattr(deps_mod, "ensure_mongo_connected", fake_ensure)
+    monkeypatch.setattr(deps_mod, "get_database", lambda: fake_db)
+    app.dependency_overrides[auth_mod.get_database_dep] = lambda: fake_db
+
+    try:
+        # Mauvais mot de passe -> 401
+        bad_res = client.post(
+            "/api/auth/login",
+            json={"email": "sec_a76c577e@smarttraffic.ma", "password": "WrongPassword123!"},
+        )
+        assert bad_res.status_code == 401
+
+        # Login JSON ADMIN -> 200 + JWT
+        ok_admin = client.post(
+            "/api/auth/login",
+            json={"email": "sec_a76c577e@smarttraffic.ma", "password": "AdminSecret#2026!"},
+        )
+        assert ok_admin.status_code == 200
+        admin_token = ok_admin.json()["access_token"]
+
+        # /api/auth/me avec Bearer JWT (tel qu'envoyé par Swagger Authorize) -> 200
+        me_res = client.get("/api/auth/me", headers={"Authorization": f"Bearer {admin_token}"})
+        assert me_res.status_code == 200
+        assert me_res.json()["email"] == "sec_a76c577e@smarttraffic.ma"
+        assert me_res.json()["role"] == "ADMIN"
+
+        # /api/admin/health avec compte ADMIN -> 200
+        admin_health = client.get("/api/admin/health", headers={"Authorization": f"Bearer {admin_token}"})
+        assert admin_health.status_code == 200
+
+        # Login USER -> 200, puis accès /api/admin/health -> 403
+        ok_user = client.post(
+            "/api/auth/login",
+            json={"email": "citizen_std@smarttraffic.ma", "password": "CitizenSecret#2026!"},
+        )
+        assert ok_user.status_code == 200
+        user_token = ok_user.json()["access_token"]
+        assert client.get("/api/admin/health", headers={"Authorization": f"Bearer {user_token}"}).status_code == 403
+    finally:
+        app.dependency_overrides.pop(auth_mod.get_database_dep, None)
+

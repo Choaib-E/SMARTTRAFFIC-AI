@@ -1,16 +1,33 @@
 from typing import Optional
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from backend.app.core.config import settings
 from backend.app.core.security import decode_access_token
 from backend.app.database.mongodb import get_database, ensure_mongo_connected
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+bearer_scheme = HTTPBearer(
+    scheme_name="BearerAuth",
+    bearerFormat="JWT",
+    description="Authentification JWT Bearer : connectez-vous via POST /api/auth/login (JSON) puis collez `access_token`.",
+    auto_error=False,
+)
+
+
+async def get_bearer_token(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+) -> Optional[str]:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+    return credentials.credentials
+
+
+# Alias rétrocompatible pour les routeurs existants
+oauth2_scheme = get_bearer_token
 
 async def get_db():
     return await ensure_mongo_connected()
 
-async def get_current_user(token: Optional[str] = Depends(oauth2_scheme)):
+async def get_current_user(token: Optional[str] = Depends(get_bearer_token)):
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

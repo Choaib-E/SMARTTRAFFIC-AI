@@ -50,7 +50,7 @@ async def register(user_in: UserCreate, db = Depends(get_database_dep)):
 
 @router.post("/login", response_model=Token)
 async def login(credentials: UserLogin, db = Depends(get_database_dep)):
-    """Connexion avec email et mot de passe pour obtenir un JWT."""
+    """Connexion JSON (`email`, `password`) pour obtenir un JWT (`access_token` à coller dans Swagger Authorize)."""
     if db is not None:
         user = await db["users"].find_one({"email": credentials.email})
         if not user or not verify_password(credentials.password, user.get("hashed_password", "")):
