@@ -170,7 +170,22 @@ def test_swagger_http_bearer_openapi_and_real_auth_matrix(monkeypatch):
         async def find_one(self, query):
             return dict(users_store[query["email"]]) if query.get("email") in users_store else None
 
-    fake_db = {"users": FakeUsersCol()}
+    class StrictPyMongoDatabaseLike:
+        """Reproduit le comportement PyMongo/Motor : bool(db) lève NotImplementedError."""
+
+        def __init__(self, cols):
+            self._cols = cols
+
+        def __bool__(self):
+            raise NotImplementedError(
+                "Database objects do not implement truth value testing or bool(). "
+                "Please compare with None instead: database is not None."
+            )
+
+        def __getitem__(self, name):
+            return self._cols[name]
+
+    fake_db = StrictPyMongoDatabaseLike({"users": FakeUsersCol()})
 
     async def fake_ensure():
         return fake_db
@@ -216,3 +231,80 @@ def test_swagger_http_bearer_openapi_and_real_auth_matrix(monkeypatch):
     finally:
         app.dependency_overrides.pop(auth_mod.get_database_dep, None)
 
+
+def test_pymongo_database_and_client_never_use_bool_truthiness(monkeypatch):
+    """Vérifie qu'aucun module DB/Auth/Analytics ne fait `or` ou `if client` sur PyMongo/Motor."""
+    from backend.app.database import mongodb as mongo_mod
+    from backend.app.services import analytics_service as analytics_mod
+
+    class StrictCursor:
+        def __init__(self, docs):
+            self._docs = docs
+
+        def sort(self, *_args, **_kwargs):
+            return self
+
+        async def to_list(self, length=100):
+            return list(self._docs[:length])
+
+    class StrictCollection:
+        def __init__(self, docs):
+            self._docs = docs
+
+        def __bool__(self):
+            raise NotImplementedError("Collection objects do not implement truth value testing or bool().")
+
+        def find(self, *_args, **_kwargs):
+            return StrictCursor(self._docs)
+
+    class StrictDB:
+        def __init__(self, cols):
+            self._cols = cols
+
+        def __bool__(self):
+            raise NotImplementedError("Database objects do not implement truth value testing or bool().")
+
+        def __getitem__(self, name):
+            return self._cols[name]
+
+    class StrictClient:
+        def __init__(self):
+            self.closed = False
+
+        def __bool__(self):
+            raise NotImplementedError("MongoClient objects do not implement truth value testing or bool().")
+
+        def close(self):
+            self.closed = True
+
+    strict_db = StrictDB(
+        {
+            "analytics_communes_kpi": StrictCollection(
+                [{"commune": "Anfa", "overall_avg_tti": 1.4, "hourly_profiles": [{"hour": 8}]}]
+            ),
+            "analytics_city_hourly": StrictCollection(
+                [{"hour": 8, "city_avg_speed_kmh": 31.5, "city_avg_tti": 1.35, "congestion_ratio": 0.25}]
+            ),
+        }
+    )
+
+    async def fake_ensure():
+        return strict_db
+
+    monkeypatch.setattr(analytics_mod, "ensure_mongo_connected", fake_ensure)
+    monkeypatch.setattr(analytics_mod, "get_database", lambda: strict_db)
+
+    svc = analytics_mod.AnalyticsService()
+    communes = asyncio.run(svc.get_all_communes_kpi())
+    assert len(communes) == 1 and communes[0]["commune"] == "Anfa"
+
+    barometer = asyncio.run(svc.get_city_hourly_barometer())
+    assert len(barometer) == 1 and barometer[0]["hour"] == 8
+
+    strict_client = StrictClient()
+    monkeypatch.setattr(mongo_mod.db_context, "client", strict_client)
+    monkeypatch.setattr(mongo_mod.db_context, "db", strict_db)
+    asyncio.run(mongo_mod.close_mongo_connection())
+    assert strict_client.closed is True
+    assert mongo_mod.db_context.client is None
+    assert mongo_mod.db_context.db is None

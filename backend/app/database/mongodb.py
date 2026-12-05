@@ -76,7 +76,7 @@ async def ensure_mongo_connected():
 
 async def close_mongo_connection():
     logger.info("Fermeture de la connexion MongoDB...")
-    if db_context.client:
+    if db_context.client is not None:
         db_context.client.close()
         db_context.client = None
         db_context.db = None

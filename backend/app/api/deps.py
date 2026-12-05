@@ -43,7 +43,9 @@ async def get_current_user(token: Optional[str] = Depends(get_bearer_token)):
         )
     
     email = payload["sub"]
-    db = await ensure_mongo_connected() or get_database()
+    db = await ensure_mongo_connected()
+    if db is None:
+        db = get_database()
     if db is not None:
         user = await db["users"].find_one({"email": email})
         if user:

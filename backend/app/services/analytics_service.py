@@ -31,7 +31,9 @@ class AnalyticsService:
         Récupère les profils analytiques COMPLETS des 22 communes de Casablanca
         (MongoDB prioritaire, sinon calcul complet depuis Parquet traité + métadonnées).
         """
-        db = await ensure_mongo_connected() or get_database()
+        db = await ensure_mongo_connected()
+        if db is None:
+            db = get_database()
         if db is not None:
             try:
                 cursor = db["analytics_communes_kpi"].find({"commune": {"$nin": ["COMMUNE", "UNKNOWN", ""]}}, {"_id": 0})
@@ -128,7 +130,9 @@ class AnalyticsService:
     async def get_city_hourly_barometer(self) -> List[Dict[str, Any]]:
         """Évolution horaire globale sur 24h de Casablanca (sans NaN)."""
         raw_records = []
-        db = await ensure_mongo_connected() or get_database()
+        db = await ensure_mongo_connected()
+        if db is None:
+            db = get_database()
         if db is not None:
             try:
                 cursor = db["analytics_city_hourly"].find({}, {"_id": 0}).sort("hour", 1)
