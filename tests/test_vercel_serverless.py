@@ -221,3 +221,36 @@ def test_citizen_reports_persists_to_mongodb_when_connected(monkeypatch):
 
     asyncio.run(run_flow())
 
+
+def test_separated_vercel_configurations_no_frontend_build_in_backend():
+    """Vérifie la séparation stricte entre frontend/vercel.json et backend/ (aucun vercel.json racine)."""
+    import json
+    import tomllib
+
+    repo_root = Path(__file__).resolve().parent.parent
+    assert not (repo_root / "vercel.json").exists(), "vercel.json racine doit être supprimé"
+
+    fe_cfg_path = repo_root / "frontend" / "vercel.json"
+    assert fe_cfg_path.exists()
+    fe_raw = fe_cfg_path.read_text(encoding="utf-8")
+    assert "back4.app" not in fe_raw
+    fe_cfg = json.loads(fe_raw)
+    assert fe_cfg["framework"] == "vite"
+    assert fe_cfg["buildCommand"] == "npm run build"
+    assert fe_cfg["outputDirectory"] == "dist"
+    assert any(r.get("destination") == "/index.html" for r in fe_cfg.get("rewrites", []))
+
+    be_cfg_raw = (repo_root / "backend" / "vercel.json").read_text(encoding="utf-8")
+    for forbidden in ("npm", "frontend", "vite", "buildCommand", "outputDirectory", "back4.app"):
+        assert forbidden not in be_cfg_raw
+
+    pyproj = tomllib.loads((repo_root / "backend" / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproj["tool"]["vercel"]["entrypoint"] == "index:app"
+    reqs = [
+        line.strip()
+        for line in (repo_root / "backend" / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert pyproj["project"]["dependencies"] == reqs
+
+

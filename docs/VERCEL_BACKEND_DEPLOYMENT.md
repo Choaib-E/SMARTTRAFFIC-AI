@@ -37,20 +37,30 @@
 
 ---
 
-## 2. Configuration exacte du Projet Backend sur Vercel
+## 2. Configuration exacte des deux Projets Indépendants sur Vercel
 
+> Le fichier `vercel.json` à la racine du dépôt a été supprimé afin qu’aucun déploiement backend ne déclenche `cd frontend && npm install && npm run build`. Chaque projet possède sa propre configuration isolée (`frontend/vercel.json` et `backend/vercel.json` + `backend/pyproject.toml`).
+
+### A. Projet **Frontend Vercel** (ex. `smarttraffic-ai-frontend-zeta`)
+- **Production Branch** : `deploy/production-readiness`
+- **Root Directory** : `frontend`
+- **Framework Preset** : `Vite`
+- **Install / Build / Output** : définis dans [frontend/vercel.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/frontend/vercel.json) (`npm install` / `npm run build` / `dist`) avec rewrites SPA, PWA (`/manifest.json`, `/sw.js`, `/images/*`) et en-têtes de sécurité HTTP (sans proxy Back4App).
+
+### B. Projet **Backend Vercel** (ex. `smarttraffic-ai-backend`)
 1. Aller sur [https://vercel.com/new](https://vercel.com/new) → importer **`Choaib-E/SMARTTRAFFIC-AI`**.
 2. Configurer le **Project Settings** :
    - **Project Name** : ex. `smarttraffic-ai-backend`
    - **Production Branch** : `deploy/production-readiness`
    - **Root Directory** : `backend`
    - **Framework Preset** : `FastAPI`
-   - **Build / Install Command** : laisser les réglages automatiques Python Vercel (`pip install -r requirements.txt` ; **ne jamais** mettre `cd frontend && npm run build`).
+   - **Build / Install Command** : laisser les réglages automatiques Python Vercel (`pyproject.toml` / `requirements.txt` ; **ne jamais** mettre `cd frontend && npm run build`).
 3. Vérifier la présence des fichiers dans `backend/` :
    - [backend/index.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/index.py) + [backend/main.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/main.py) (point d’entrée ASGI)
    - [backend/bootstrap.py](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/bootstrap.py) (résolution `backend.*` et `vercel_bundle`)
-   - [backend/pyproject.toml](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/pyproject.toml) (`[tool.vercel] entrypoint = "index:app"`)
-   - [backend/vercel.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/vercel.json) (`maxDuration: 30`)
+   - [backend/pyproject.toml](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/pyproject.toml) (`[tool.vercel] entrypoint = "index:app"` + dépendances Python)
+   - [backend/.python-version](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/.python-version) (`3.12`)
+   - [backend/vercel.json](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/vercel.json) (`maxDuration: 30`, zéro commande frontend)
    - [backend/requirements.txt](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/requirements.txt) (17 dépendances runtime légères `~363 Mo` décompressées, `< 500 Mo`)
    - [backend/vercel_bundle/](file:///c:/Users/PC/Desktop/SMARTTRAFFIC%20AI/backend/vercel_bundle) (`5.43 Mo` : modèle ML, GTFS, Parquet, JSON OSM/graphe, modules `machine_learning`, `data_engineering`, `bigdata/kafka`)
 
