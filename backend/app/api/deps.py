@@ -18,7 +18,8 @@ async def get_bearer_token(
 ) -> Optional[str]:
     if credentials is None or credentials.scheme.lower() != "bearer":
         return None
-    return credentials.credentials
+    token = credentials.credentials.strip()
+    return token or None
 
 
 # Alias rétrocompatible pour les routeurs existants

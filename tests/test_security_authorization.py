@@ -308,3 +308,82 @@ def test_pymongo_database_and_client_never_use_bool_truthiness(monkeypatch):
     assert strict_client.closed is True
     assert mongo_mod.db_context.client is None
     assert mongo_mod.db_context.db is None
+
+
+def test_auth_me_and_admin_health_consistency_matrix(monkeypatch):
+    """Vérifie la cohérence /api/auth/me et /api/admin/health pour token absent, invalide, expiré, USER et ADMIN."""
+    from datetime import timedelta
+    from backend.app.core.security import create_access_token, get_password_hash
+    from backend.app.api import deps as deps_mod
+
+    users_store = {
+        "admin_matrix@smarttraffic.ma": {
+            "_id": "adm-1",
+            "email": "admin_matrix@smarttraffic.ma",
+            "full_name": "Admin Matrix",
+            "hashed_password": get_password_hash("AdminMatrix#2026!"),
+            "role": "ADMIN",
+            "is_active": True,
+        },
+        "user_matrix@smarttraffic.ma": {
+            "_id": "usr-2",
+            "email": "user_matrix@smarttraffic.ma",
+            "full_name": "User Matrix",
+            "hashed_password": get_password_hash("UserMatrix#2026!"),
+            "role": "USER",
+            "is_active": True,
+        },
+    }
+
+    class MatrixUsersCol:
+        async def find_one(self, query):
+            return dict(users_store[query["email"]]) if query.get("email") in users_store else None
+
+    class MatrixDB:
+        def __bool__(self):
+            raise NotImplementedError("Database objects do not implement truth value testing or bool().")
+
+        def __getitem__(self, name):
+            assert name == "users"
+            return MatrixUsersCol()
+
+    fake_db = MatrixDB()
+
+    async def fake_ensure():
+        return fake_db
+
+    monkeypatch.setattr(deps_mod, "ensure_mongo_connected", fake_ensure)
+    monkeypatch.setattr(deps_mod, "get_database", lambda: fake_db)
+
+    # 1. Token absent -> HTTP 401 cohérent sur /api/auth/me et /api/admin/health
+    me_no_tok = client.get("/api/auth/me")
+    adm_no_tok = client.get("/api/admin/health")
+    assert me_no_tok.status_code == 401
+    assert adm_no_tok.status_code == 401
+    assert me_no_tok.json()["detail"] == adm_no_tok.json()["detail"]
+
+    # 2. Token invalide -> HTTP 401 cohérent
+    bad_headers = {"Authorization": "Bearer invalid.jwt.signature"}
+    assert client.get("/api/auth/me", headers=bad_headers).status_code == 401
+    assert client.get("/api/admin/health", headers=bad_headers).status_code == 401
+
+    # 3. Token expiré -> HTTP 401 cohérent
+    expired_tok = create_access_token("admin_matrix@smarttraffic.ma", expires_delta=timedelta(minutes=-5))
+    exp_headers = {"Authorization": f"Bearer {expired_tok}"}
+    assert client.get("/api/auth/me", headers=exp_headers).status_code == 401
+    assert client.get("/api/admin/health", headers=exp_headers).status_code == 401
+
+    # 4. USER valide -> /api/auth/me HTTP 200 mais /api/admin/health HTTP 403
+    user_tok = create_access_token("user_matrix@smarttraffic.ma")
+    user_headers = {"Authorization": f"Bearer {user_tok}"}
+    me_user = client.get("/api/auth/me", headers=user_headers)
+    assert me_user.status_code == 200 and me_user.json()["role"] == "USER"
+    assert client.get("/api/admin/health", headers=user_headers).status_code == 403
+
+    # 5. ADMIN valide -> /api/auth/me HTTP 200 et /api/admin/health HTTP 200
+    admin_tok = create_access_token("admin_matrix@smarttraffic.ma")
+    admin_headers = {"Authorization": f"Bearer {admin_tok}"}
+    me_admin = client.get("/api/auth/me", headers=admin_headers)
+    adm_admin = client.get("/api/admin/health", headers=admin_headers)
+    assert me_admin.status_code == 200 and me_admin.json()["role"] == "ADMIN"
+    assert adm_admin.status_code == 200 and adm_admin.json()["status"] == "HEALTHY"
